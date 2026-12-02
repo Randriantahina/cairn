@@ -71,7 +71,7 @@ This is an absolute rule, not an optional skill. It applies to every feature and
 
 1. **RED**: Write a failing unit or integration test. Run the project's test suite from the terminal. Confirm it fails for the expected reason.
 2. **GREEN**: Write the minimal code to make the test pass. Re-run the tests until everything is green.
-3. **REFACTOR**: Clean the code according to SOLID and language idioms. Keep the tests green.
+3. **REFACTOR**: Clean the code according to SOLID and language idioms. Keep the tests green, then run the project's linter and fix every warning.
 
 A task is NOT done until the project's tests AND linter have been run and pass. Report the commands you ran and their result.
 
@@ -97,5 +97,8 @@ Skills are procedures in `.cairn/skills/`. Read the matching skill BEFORE acting
 | A complex, vague or underspecified request | `grill-me.md` |
 | Reviewing or refactoring code, or a design smell | `solid-patterns.md` |
 | `MEMORY.md` near 80 lines, or end of a work session | `archive-session.md` |
+| Auth, user input, uploads, secrets, payments, or before a release | `security-audit.md` |
+| Before opening or merging a PR, or when asked for a review | `pr-review.md` |
+| Writing or reviewing database queries, migrations, or a slow endpoint | `sql-perf.md` |
 
 The user can also trigger any skill manually by name.

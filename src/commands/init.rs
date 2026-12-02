@@ -255,8 +255,19 @@ mod tests {
             "grill-me.md",
             "solid-patterns.md",
             "archive-session.md",
+            "security-audit.md",
+            "pr-review.md",
+            "sql-perf.md",
         ] {
             assert!(dir.path().join(SKILLS_DIR).join(skill).is_file(), "{skill}");
+        }
+    }
+
+    #[test]
+    fn agents_md_routes_every_skill() {
+        let agents = String::from_utf8(template(AGENTS_FILE).unwrap()).unwrap();
+        for (name, _) in skills() {
+            assert!(agents.contains(&format!("`{name}`")), "{name} not routed");
         }
     }
 
