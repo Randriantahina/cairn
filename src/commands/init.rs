@@ -272,6 +272,13 @@ mod tests {
     }
 
     #[test]
+    fn commit_skill_guards_against_build_output() {
+        let skill = String::from_utf8(template("skills/commit.md").unwrap()).unwrap();
+        assert!(skill.contains("Check `.gitignore`"));
+        assert!(skill.contains("`target/`"));
+    }
+
+    #[test]
     fn leaves_gitignore_alone_without_private_history() {
         let dir = init(InitOptions::default());
         assert!(!dir.path().join(GITIGNORE_FILE).exists());

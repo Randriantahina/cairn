@@ -3,6 +3,15 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versions follow SemVer.
 While the version is `0.x`, cairn is in beta: templates and flags may change between minor versions.
 
+## [0.1.1] - 2026-12-02
+
+### Fixed
+- `commit` skill: check `.gitignore` covers build output, dependencies and local files before staging, and stage files explicitly. Found while testing on a Rust project with no `.gitignore`, where `target/` was about to be committed.
+- `install.sh`: install the newest release by default, pre-releases included (GitHub's `/releases/latest` skips them).
+
+### Added
+- CI workflow running fmt, clippy, tests and shellcheck on `main` and pull requests.
+
 ## [0.1.0] - 2026-12-02
 
 First beta. Cairn is a standalone Rust CLI.
