@@ -42,6 +42,15 @@ download() {
     fi
 }
 
+# Newest release tag, pre-releases included (GitHub's /releases/latest skips them).
+latest_tag() {
+    # The Atom feed lists releases newest first and is not API rate-limited.
+    download "https://github.com/${REPO}/releases.atom" "$1/releases.atom"
+    tag=$(sed -n 's|.*/releases/tag/\([^"<]*\).*|\1|p' "$1/releases.atom" | head -n 1)
+    [ -n "$tag" ] || fail "no release found for ${REPO}"
+    echo "$tag"
+}
+
 verify() {
     expected=$(cut -d ' ' -f 1 "$2")
     if command -v sha256sum >/dev/null 2>&1; then
@@ -61,14 +70,13 @@ main() {
     target=$(detect_target)
     archive="cairn-${target}.tar.gz"
 
-    if [ "$VERSION" = "latest" ]; then
-        base="https://github.com/${REPO}/releases/latest/download"
-    else
-        base="https://github.com/${REPO}/releases/download/${VERSION}"
-    fi
-
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT INT TERM
+
+    if [ "$VERSION" = "latest" ]; then
+        VERSION=$(latest_tag "$tmp")
+    fi
+    base="https://github.com/${REPO}/releases/download/${VERSION}"
 
     say "downloading ${archive} (${VERSION})"
     download "${base}/${archive}" "${tmp}/${archive}"
