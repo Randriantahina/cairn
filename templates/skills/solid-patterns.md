@@ -42,4 +42,25 @@ For each file or module in scope, check and report:
 
 ## Output
 
-Produce a ranked list: `severity | file:line | smell | proposed fix`. Wait for user approval, then apply fixes one at a time, running tests after each.
+### 1. Audit Report
+
+Ranked list, focused on **SRP**, **OCP** and **DIP** first, then framework / language idioms:
+
+```text
+severity | principle | file:line | smell | proposed fix
+```
+
+### 2. Step-by-Step Refactoring Plan
+
+Turn the approved findings into small, ordered steps. Each step is independently safe:
+
+```text
+Step 1: <one change, e.g. "extract InvoiceTotals from InvoiceController">
+  Safety net: <existing tests that cover it, or the characterization test to write first>
+  Verify: <test command> green, <lint command> clean
+Step 2: ...
+```
+
+- One structural change per step; behavior never changes during a refactoring step.
+- Order steps so the code builds and the tests pass after every single one.
+- Wait for user approval of the plan, then execute one step at a time, running tests and linter after each. Stop and report at the first red test.

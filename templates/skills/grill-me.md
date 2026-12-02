@@ -7,7 +7,8 @@ Goal: remove ambiguity BEFORE writing code. Cheap questions now beat expensive r
 ## Hard Rules
 
 - Write NO code and edit NO file while grilling.
-- Ask questions in rounds of **at most 5**, numbered, most important first.
+- Ask **3 to 5 short questions** per round, numbered, most important first. One question per line, no essays.
+- Focus on the three areas that cause rewrites: **architecture** (where the code lives), **framework conventions** (which native primitive to use), **edge cases** (what breaks).
 - For each question, propose a recommended default the user can accept with "ok".
 - Do not ask what the codebase, `.cairn/PROJECT.md` or `.cairn/MEMORY.md` already answers: read them first.
 - Stop grilling as soon as the remaining unknowns would not change the design.

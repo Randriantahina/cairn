@@ -2,21 +2,21 @@
 
 Trigger: `.cairn/MEMORY.md` reaches or would exceed **80 lines**, at the end of a work session, or when the user asks to archive.
 
-Goal: keep `MEMORY.md` small and current; move finished details to cold storage without losing them.
+Goal: summarize the session into cold storage, then purge `MEMORY.md` **below 50 lines** so the next sessions have room to grow before the 80-line hard limit.
 
 ## Procedure
 
 1. Count the lines of `.cairn/MEMORY.md` (`wc -l .cairn/MEMORY.md`).
 2. Identify what is **finished or stale**: completed tasks, resolved decisions, past debugging notes, outdated state.
-3. Append those details to `.cairn/history/YYYY-MM-DD.md` (today's date, ISO format). Create the file if missing. If it exists, append a new section; never rewrite older content.
-4. Rewrite `.cairn/MEMORY.md` with only what the next session needs:
+3. Write a session summary (what was done, decisions and why, notes) plus those details to `.cairn/history/YYYY-MM-DD.md` (today's date, ISO format). Create the file if missing. If it exists, append a new section; never rewrite older content.
+4. Purge `.cairn/MEMORY.md`, keeping only what the next session needs:
    - Current focus
    - Current state (what works, what is broken)
    - Open decisions
    - Next steps (ordered)
    - Pitfalls still relevant
 5. Update the `Last updated:` line in `MEMORY.md`.
-6. Verify `MEMORY.md` is at most 80 lines.
+6. Verify `MEMORY.md` is **under 50 lines** (`wc -l`). If not, archive more.
 
 ## History File Format
 

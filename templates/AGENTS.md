@@ -84,7 +84,7 @@ For a bug fix, the RED test must reproduce the bug first.
 ### Memory
 
 - After every completed task, update `.cairn/MEMORY.md`. **Overwrite** obsolete information; do not append a log.
-- Hard limit: **80 lines**. If the file would exceed it, move finished details to `.cairn/history/YYYY-MM-DD.md` (today's date) first, then trim `MEMORY.md`. See `.cairn/skills/archive-session.md`.
+- Hard limit: **80 lines**. If the file would exceed it, move finished details to `.cairn/history/YYYY-MM-DD.md` (today's date) first, then purge `MEMORY.md` below 50 lines. See `.cairn/skills/archive-session.md`.
 - `MEMORY.md` holds only what the next session needs: current focus, state, open decisions, next steps, known pitfalls.
 
 ### Skills
