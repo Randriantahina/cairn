@@ -1,22 +1,18 @@
 # Changelog
 
 Format: [Keep a Changelog](https://keepachangelog.com/), versions follow SemVer.
+While the version is `0.x`, cairn is in beta: templates and flags may change between minor versions.
 
-## [0.2.0] - Unreleased
+## [0.1.0] - 2026-12-02
 
-Cairn is rebuilt as a standalone Rust CLI. The Claude Code plugin is removed.
+First beta. Cairn is a standalone Rust CLI.
 
 ### Added
 - `cairn init [--arch default|ddd|hexagonal|mvvm] [--private-history]`.
 - `cairn update`: refreshes `AGENTS.md` and skills, never project data.
 - Embedded templates: `AGENTS.md` (startup protocol, engineering rules, TDD, memory), `MEMORY.md`, four architecture models, seven skills (commit, grill-me, solid-patterns, archive-session, security-audit, pr-review, sql-perf).
 - `CLAUDE.md -> AGENTS.md` symlink with a pointer-file fallback.
-- Cross-platform release workflow and `install.sh`.
+- Cross-platform release workflow (Linux x86_64/arm64, macOS x86_64/arm64) and `install.sh`.
 
 ### Removed
-- The `/cairn:init` and `/cairn:sync` plugin skills and their templates.
-
-## [0.1.0]
-
-### Added
-- `/cairn:init` and `/cairn:sync` Claude Code plugin skills, rule templates, permission fragments, hooks and CI starters.
+- The unreleased Claude Code plugin prototype (`/cairn:init`, `/cairn:sync`) that preceded the CLI.
