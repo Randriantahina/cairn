@@ -1,5 +1,6 @@
 //! CLI commands and the embedded template store they share.
 
+pub mod agents;
 pub mod init;
 pub mod update;
 

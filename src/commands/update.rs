@@ -1,6 +1,6 @@
 //! `cairn update`: refreshes the managed files from the embedded templates.
 //!
-//! Only `AGENTS.md` and `.cairn/skills/` are rewritten. `.cairn/PROJECT.md`,
+//! Only cairn's block in `AGENTS.md` and `.cairn/skills/` are rewritten. `.cairn/PROJECT.md`,
 //! `.cairn/MEMORY.md` and `.cairn/history/` hold project data and are never touched.
 
 use std::fs;
@@ -8,7 +8,7 @@ use std::path::Path;
 
 use anyhow::{bail, Context, Result};
 
-use super::{report, skills, template, write_managed, AGENTS_FILE, CAIRN_DIR, SKILLS_DIR};
+use super::{agents, report, skills, write_managed, AGENTS_FILE, CAIRN_DIR, SKILLS_DIR};
 
 /// Updates the managed files of the repository rooted at `root`.
 pub fn run(root: &Path) -> Result<()> {
@@ -16,10 +16,7 @@ pub fn run(root: &Path) -> Result<()> {
         bail!("no {CAIRN_DIR}/ directory here: run `cairn init` first");
     }
 
-    report(
-        write_managed(&root.join(AGENTS_FILE), &template(AGENTS_FILE)?)?,
-        AGENTS_FILE,
-    );
+    report(agents::sync_agents(root)?, AGENTS_FILE);
 
     let skills_dir = root.join(SKILLS_DIR);
     fs::create_dir_all(&skills_dir)
@@ -61,6 +58,34 @@ mod tests {
         fs::write(dir.path().join(AGENTS_FILE), "stale").unwrap();
         run(dir.path()).unwrap();
         assert!(read(&dir, AGENTS_FILE).contains("Mandatory TDD Workflow"));
+    }
+
+    #[test]
+    fn keeps_user_content_around_the_cairn_block() {
+        let dir = initialized();
+        let path = dir.path().join(AGENTS_FILE);
+        let mut text = fs::read_to_string(&path).unwrap();
+        text.push_str("\n## Team rules\nNo ORM in jobs.\n");
+        fs::write(&path, text).unwrap();
+
+        run(dir.path()).unwrap();
+
+        let updated = read(&dir, AGENTS_FILE);
+        assert!(updated.contains("No ORM in jobs."));
+        assert!(updated.contains("Mandatory TDD Workflow"));
+    }
+
+    #[test]
+    fn migrates_a_legacy_agents_md_without_duplicating_rules() {
+        let dir = initialized();
+        let legacy = "# AGENTS.md\n\nManaged by `cairn`. Do not edit.\n\nold rules\n";
+        fs::write(dir.path().join(AGENTS_FILE), legacy).unwrap();
+
+        run(dir.path()).unwrap();
+
+        let updated = read(&dir, AGENTS_FILE);
+        assert!(!updated.contains("old rules"));
+        assert_eq!(updated.matches("Mandatory TDD Workflow").count(), 1);
     }
 
     #[test]
