@@ -2,62 +2,115 @@
 
 > Stack the stones once, so every session finds the path.
 
-`cairn` is a standalone Rust CLI that installs governance rules and a light persistent memory for AI coding agents into any repository. It works for any language or framework, fully offline: every template is compiled into the binary.
+**Cairn** is a small, offline Rust CLI that gives AI coding agents (Claude Code, Codex, Cursor, Aider, OpenCode, ...) the same strict engineering rules and a light persistent memory in any repository, whatever the language or framework.
 
-What it enforces:
-- **Engineering rules**: SOLID, design patterns, framework conventions first, native idioms for Rust / Go / C / Zig.
-- **Mandatory TDD**: Red-Green-Refactor, tests and linter run before a task counts as done.
-- **Architecture**: auto-detect (follow what exists, ask when the repo is empty or ambiguous), or DDD, Hexagonal, MVVM.
-- **Memory**: one `MEMORY.md` capped at 80 lines; when full, the session is archived to `.cairn/history/` and memory purged below 50 lines.
-- **Skills**: procedures the agent reads before acting: commit, grill-me, SOLID audit, archive-session, security audit, PR review, SQL performance.
+One command writes an `AGENTS.md` the agent reads at every session, a `.cairn/` folder for project memory, and a set of skills the agent follows before committing, reviewing or refactoring.
 
-Compatible with every agent that reads `AGENTS.md`, plus Claude Code through a `CLAUDE.md` symlink.
+> **Beta (`0.x`)**: usable today, but templates and flags may still change between minor versions. Feedback welcome in [issues](https://github.com/Randriantahina/cairn/issues).
+
+## Why
+
+- **Every session starts from zero.** Cairn makes the agent read the architecture and the current state first, then summarize them in 3 lines before touching code.
+- **Agents drift from good practice.** Cairn enforces SOLID, framework conventions first, native language idioms and mandatory TDD (Red-Green-Refactor, tests and linter run before "done").
+- **Agents invent structure.** In auto-detect mode, the agent follows the existing layout; if the repo is empty or ambiguous, it must stop and ask which architecture to use.
+- **Memory bloats context.** `MEMORY.md` is capped at 80 lines; finished work is archived to `.cairn/history/`, which is never read at startup.
 
 ## Install
+
+**Prebuilt binary** (Linux x86_64 / arm64, macOS x86_64 / arm64):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Randriantahina/cairn/main/install.sh | sh
 ```
 
-Installs to `~/.local/bin` (override with `CAIRN_INSTALL_DIR`; pin a release with `CAIRN_VERSION=v0.2.0`). Prebuilt binaries: Linux x86_64 / arm64 (static musl), macOS x86_64 / arm64.
+The script checks the SHA-256 of the archive and installs to `~/.local/bin`.
 
-From source:
+| Variable | Default | Effect |
+|---|---|---|
+| `CAIRN_VERSION` | `latest` | Release tag to install, e.g. `v0.1.0` |
+| `CAIRN_INSTALL_DIR` | `~/.local/bin` | Destination directory |
+
+**From source** (recent stable Rust):
 
 ```sh
 cargo install --git https://github.com/Randriantahina/cairn
 ```
 
-## Usage
+## Quick start
 
 ```sh
-cairn init                                  # auto-detect architecture
-cairn init --arch ddd                       # default | ddd | hexagonal | mvvm
-cairn init --arch hexagonal --private-history   # also git-ignore .cairn/history/
-cairn update                                # refresh rules and skills
+cd my-project
+cairn init                 # or: cairn init --arch hexagonal
 ```
 
-### `cairn init`
-- Creates `.cairn/`, `.cairn/skills/` and `.cairn/history/` (with a `.gitkeep`).
-- Writes `AGENTS.md` at the root and links `CLAUDE.md -> AGENTS.md` (falls back to a `@AGENTS.md` pointer file when symlinks are unsupported; an existing `CLAUDE.md` is kept).
-- Writes `.cairn/PROJECT.md` from the chosen architecture and `.cairn/MEMORY.md`. **Both are kept if they already exist.**
-- Writes every skill into `.cairn/skills/`.
-- With `--private-history`, adds `.cairn/history/` to `.gitignore`.
+Then start your agent as usual. It reads `AGENTS.md` (or `CLAUDE.md`, which points to it), loads `.cairn/PROJECT.md` and `.cairn/MEMORY.md`, and proposes the next step.
+
+## Commands
+
+### `cairn init [--arch <ARCH>] [--private-history]`
+
+| Option | Values | Effect |
+|---|---|---|
+| `--arch` | `default` (auto-detect), `ddd`, `hexagonal`, `mvvm` | Architecture model written to `.cairn/PROJECT.md` |
+| `--private-history` | flag | Adds `.cairn/history/` to `.gitignore` |
+
+It:
+1. creates `.cairn/`, `.cairn/skills/` and `.cairn/history/` (with a `.gitkeep`);
+2. writes `AGENTS.md` and links `CLAUDE.md -> AGENTS.md` (a `@AGENTS.md` pointer file when symlinks are unsupported; an existing `CLAUDE.md` is kept);
+3. writes `.cairn/PROJECT.md` and `.cairn/MEMORY.md` **only if they do not exist**;
+4. writes every skill into `.cairn/skills/`.
+
+Running it again is safe.
 
 ### `cairn update`
-Rewrites `AGENTS.md` and `.cairn/skills/` with the versions embedded in the binary. It **never** touches `.cairn/PROJECT.md`, `.cairn/MEMORY.md` or `.cairn/history/`.
 
-## Layout written in your repository
+Rewrites `AGENTS.md` and `.cairn/skills/` with the versions embedded in your `cairn` binary. It **never** touches `.cairn/PROJECT.md`, `.cairn/MEMORY.md` or `.cairn/history/`. Upgrade the binary, then run `cairn update` in each project.
+
+## What lands in your repository
 
 ```text
-AGENTS.md               # managed: permanent rules (overwritten by update)
-CLAUDE.md -> AGENTS.md
+AGENTS.md               managed  permanent rules, overwritten by `cairn update`
+CLAUDE.md -> AGENTS.md  managed  for Claude Code
 .cairn/
-├── PROJECT.md          # yours: architecture and conventions
-├── MEMORY.md           # yours: live memory, 80 lines max
-├── history/            # yours: archived sessions, never read at startup
-└── skills/             # managed: commit, grill-me, solid-patterns, archive-session,
-                        #          security-audit, pr-review, sql-perf
+├── PROJECT.md          yours    architecture, stack, layer and import rules
+├── MEMORY.md           yours    live memory, 80 lines max
+├── history/            yours    archived sessions, never read at startup
+└── skills/             managed  procedures, overwritten by `cairn update`
 ```
+
+Commit `.cairn/` with your code so every teammate and every agent shares the same rules and memory. Use `--private-history` to keep archives local.
+
+## The rules (`AGENTS.md`)
+
+1. **Session startup & architecture check**: read `PROJECT.md` and `MEMORY.md`, never `history/`; follow the existing architecture or stop and ask; summarize in 3 lines.
+2. **Engineering rules**: SOLID with Services / Repositories / DTOs; Strategy, Factory, State, Observer, Decorator over `if/else` chains; abstractions for all I/O; framework primitives first (Laravel FormRequests, Policies, Jobs; NestJS Guards, Pipes, ...); traits, enums and explicit errors in Rust, Go, C, Zig.
+3. **Mandatory TDD**: failing test first, minimal code, refactor, then tests and linter must pass.
+4. **Memory & skills**: overwrite stale memory after each task; trigger skills by context.
+
+## Architectures
+
+| `--arch` | Model |
+|---|---|
+| `default` | Auto-detect: follow MVC or the native idioms in place; ask if empty or ambiguous |
+| `ddd` | Bounded contexts: `Domain/` (pure), `Application/`, `Infrastructure/`, `Presentation/` |
+| `hexagonal` | Core domain, inbound / outbound ports, inbound / outbound adapters |
+| `mvvm` | Pure `Views/`, UI-free `ViewModels/`, `Models/` and `Services/` |
+
+Each model states which layer may import which.
+
+## Skills
+
+| Skill | Triggered when |
+|---|---|
+| `commit` | Before any commit or push: user approval, Conventional Commits in English, 50-char subject |
+| `grill-me` | Vague or large request: 3 to 5 short questions before any code |
+| `solid-patterns` | Review, refactor or design smell: SRP / OCP / DIP audit and a test-guarded refactoring plan |
+| `archive-session` | Memory near 80 lines or end of session: summary to `history/`, memory purged below 50 lines |
+| `security-audit` | Auth, input, secrets, payments: secrets, SQLi / XSS / CSRF, access control and IDOR |
+| `pr-review` | Before a merge: diff review graded `[BLOQUANT]`, `[SUGGESTION]`, `[NITPICK]` |
+| `sql-perf` | Queries and migrations: N+1, indexes on `WHERE` / `JOIN` / `ORDER BY`, no unbounded `SELECT *` |
+
+You can also call any skill by name ("grill me", "run pr-review").
 
 ## Development
 
@@ -67,10 +120,12 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-Templates live in `templates/`. Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed.
+Templates live in `templates/` and are embedded at compile time with `rust-embed`. Pushing a `v*` tag runs `.github/workflows/release.yml`, which tests, builds the four targets and publishes a GitHub Release (`v0.x` tags are marked as pre-releases).
 
 ## Why the name
-A cairn is a small stack of stones that hikers leave along a trail so the next person can find the way. Each session leaves rules, a state and a next step behind, so the next session picks up the path instead of starting from zero.
+
+A cairn is a small stack of stones hikers leave along a trail so the next person can find the way. Each session leaves rules, a state and a next step behind, so the next one picks up the path instead of starting from zero.
 
 ## License
+
 MIT, see [`LICENSE`](./LICENSE). Changes: [`CHANGELOG.md`](./CHANGELOG.md).
