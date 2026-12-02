@@ -57,12 +57,18 @@ fn run(cli: Cli) -> Result<()> {
                     private_history,
                 },
             )?;
-            println!("{}", "Done. Start your agent: it will read AGENTS.md.".green());
+            println!(
+                "{}",
+                "Done. Start your agent: it will read AGENTS.md.".green()
+            );
         }
         Command::Update => {
             println!("{}", "cairn update".bold());
             commands::update::run(&root)?;
-            println!("{}", "Done. PROJECT.md, MEMORY.md and history/ were not touched.".green());
+            println!(
+                "{}",
+                "Done. PROJECT.md, MEMORY.md and history/ were not touched.".green()
+            );
         }
     }
     Ok(())

@@ -58,7 +58,10 @@ pub fn run(root: &Path, options: InitOptions) -> Result<()> {
     );
     report(link_claude(root)?, CLAUDE_FILE);
     report(
-        write_if_absent(&root.join(PROJECT_FILE), &template(options.arch.template())?)?,
+        write_if_absent(
+            &root.join(PROJECT_FILE),
+            &template(options.arch.template())?,
+        )?,
         PROJECT_FILE,
     );
     report(
@@ -112,7 +115,10 @@ fn symlink(target: &Path, link: &Path) -> io::Result<()> {
 
 #[cfg(not(any(unix, windows)))]
 fn symlink(_target: &Path, _link: &Path) -> io::Result<()> {
-    Err(io::Error::new(io::ErrorKind::Unsupported, "symlinks unsupported"))
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "symlinks unsupported",
+    ))
 }
 
 /// Appends `.cairn/history/` to `.gitignore` unless it is already listed.
@@ -244,7 +250,12 @@ mod tests {
     #[test]
     fn extracts_every_skill() {
         let dir = init(InitOptions::default());
-        for skill in ["commit.md", "grill-me.md", "solid-patterns.md", "archive-session.md"] {
+        for skill in [
+            "commit.md",
+            "grill-me.md",
+            "solid-patterns.md",
+            "archive-session.md",
+        ] {
             assert!(dir.path().join(SKILLS_DIR).join(skill).is_file(), "{skill}");
         }
     }
