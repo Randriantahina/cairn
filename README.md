@@ -2,43 +2,74 @@
 
 > Stack the stones once, so every session finds the path.
 
-Cairn sets up an AI-assisted project in one command: short, checkable **rules**, a small **project memory** (status, roadmap, decisions) and optional **guardrails**, tailored to your stack, your git flow and your tooling. Built for Claude Code first; the rules are plain markdown, so other agents can read them too.
+`cairn` is a standalone Rust CLI that installs governance rules and a light persistent memory for AI coding agents into any repository. It works for any language or framework, fully offline: every template is compiled into the binary.
 
-**Status:** first version written, not yet tested on real projects. See [`DESIGN.md`](./DESIGN.md).
+What it enforces:
+- **Engineering rules**: SOLID, design patterns, framework conventions first, native idioms for Rust / Go / C / Zig.
+- **Mandatory TDD**: Red-Green-Refactor, tests and linter run before a task counts as done.
+- **Architecture**: auto-detect (follow what exists, ask when the repo is empty or ambiguous), or DDD, Hexagonal, MVVM.
+- **Memory**: one `MEMORY.md` capped at 80 lines, older details rotated to `.cairn/history/`.
+- **Skills**: procedures the agent reads before acting (commit, grill-me, SOLID audit, archive).
+
+Compatible with every agent that reads `AGENTS.md`, plus Claude Code through a `CLAUDE.md` symlink.
 
 ## Install
-In Claude Code:
-```
-/plugin marketplace add Randriantahina/cairn
-/plugin install cairn@cairn
-/cairn:init
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Randriantahina/cairn/main/install.sh | sh
 ```
 
-## Use
-- `/cairn:init` detects your stack, layout (one side, monorepo, or both in one manifest) and spec. With a spec it fills in the answers it can and asks the rest; without one it asks, in at most three short rounds, each with a recommended default and free text. It shows a plan and diffs before writing anything.
-- Run it again any time: answers are kept in `.claude/cairn.json`, generated blocks sit between `<!-- cairn:start -->` and `<!-- cairn:end -->`, and everything outside them is never touched.
-- `/cairn:sync` lists drift between the rules and the real code (dead paths, vanished commands, layers never created). It only reports.
+Installs to `~/.local/bin` (override with `CAIRN_INSTALL_DIR`; pin a release with `CAIRN_VERSION=v0.2.0`). Prebuilt binaries: Linux x86_64 / arm64 (static musl), macOS x86_64 / arm64.
 
-## Enforcement levels
-| Level | Adds | Needs |
-|---|---|---|
-| 0 | markdown rules and memory only | nothing |
-| 1 | `settings.json` permissions: your package manager allowed, the others denied, secrets and force-push denied | nothing |
-| 2 | hooks: inject `status.md` at session start, block a commit with no `.claude/memory/` update | bash, jq (they fail open without jq) |
+From source:
 
-## What gets written
-`AGENTS.md` (single source, `CLAUDE.md` imports it), `.claude/cairn.json`, `.claude/rules/*.md` (under 50 lines each, with a good / bad example), `.claude/memory/` split by lifespan, and at levels 1 and 2 `.claude/settings.json` and `.claude/hooks/`.
+```sh
+cargo install --git https://github.com/Randriantahina/cairn
+```
+
+## Usage
+
+```sh
+cairn init                                  # auto-detect architecture
+cairn init --arch ddd                       # default | ddd | hexagonal | mvvm
+cairn init --arch hexagonal --private-history   # also git-ignore .cairn/history/
+cairn update                                # refresh rules and skills
+```
+
+### `cairn init`
+- Creates `.cairn/`, `.cairn/skills/` and `.cairn/history/` (with a `.gitkeep`).
+- Writes `AGENTS.md` at the root and links `CLAUDE.md -> AGENTS.md` (falls back to a `@AGENTS.md` pointer file when symlinks are unsupported; an existing `CLAUDE.md` is kept).
+- Writes `.cairn/PROJECT.md` from the chosen architecture and `.cairn/MEMORY.md`. **Both are kept if they already exist.**
+- Writes every skill into `.cairn/skills/`.
+- With `--private-history`, adds `.cairn/history/` to `.gitignore`.
+
+### `cairn update`
+Rewrites `AGENTS.md` and `.cairn/skills/` with the versions embedded in the binary. It **never** touches `.cairn/PROJECT.md`, `.cairn/MEMORY.md` or `.cairn/history/`.
+
+## Layout written in your repository
+
+```text
+AGENTS.md               # managed: permanent rules (overwritten by update)
+CLAUDE.md -> AGENTS.md
+.cairn/
+├── PROJECT.md          # yours: architecture and conventions
+├── MEMORY.md           # yours: live memory, 80 lines max
+├── history/            # yours: archived sessions, never read at startup
+└── skills/             # managed: commit, grill-me, solid-patterns, archive-session
+```
+
+## Development
+
+```sh
+cargo test
+cargo clippy --all-targets -- -D warnings
+cargo fmt --check
+```
+
+Templates live in `templates/`. Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed.
+
+## Why the name
+A cairn is a small stack of stones that hikers leave along a trail so the next person can find the way. Each session leaves rules, a state and a next step behind, so the next session picks up the path instead of starting from zero.
 
 ## License
 MIT, see [`LICENSE`](./LICENSE). Changes: [`CHANGELOG.md`](./CHANGELOG.md).
-
-## Why the name
-A cairn is a small stack of stones that hikers leave along a trail so the next person can find the way. That is exactly the job here: each session leaves rules, a status and a next action behind, so the next session (yours, a teammate's, an AI's) picks up the path instead of starting from zero. Stack the stones once, and the trail stays visible.
-
-## Why
-- A new session starts with zero context. Cairn gives it back from files, not from hope.
-- Rules beat prompts you retype. But too many or too vague rules get ignored, so Cairn generates few, short, verifiable ones.
-- The same method should work for a Laravel API, a Flutter app or a Rust CLI, at the rigor level you choose.
-
-## Origin
-Extracted from the `.claude/` folder of a real project (Écolio), where the method was proven: process rules, split project memory and two enforcement hooks.
