@@ -1,8 +1,8 @@
 # AGENTS.md
 
 Permanent rules for every AI coding agent working in this repository.
-Managed by `cairn`. Do not edit: `cairn update` overwrites this file.
-Project-specific decisions belong in `.cairn/PROJECT.md`.
+This block is maintained by cairn: do not edit between the `cairn:start` and `cairn:end` markers, `cairn update` rewrites it.
+Your own instructions can go in this file outside the markers; architecture and project decisions belong in `.cairn/PROJECT.md`.
 
 ---
 

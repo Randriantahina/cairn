@@ -56,21 +56,30 @@ Then start your agent as usual. It reads `AGENTS.md` (or `CLAUDE.md`, which poin
 
 It:
 1. creates `.cairn/`, `.cairn/skills/` and `.cairn/history/` (with a `.gitkeep`);
-2. writes `AGENTS.md` and links `CLAUDE.md -> AGENTS.md` (a `@AGENTS.md` pointer file when symlinks are unsupported; an existing `CLAUDE.md` is kept);
+2. writes cairn's rules into `AGENTS.md` between `<!-- cairn:start -->` and `<!-- cairn:end -->`, and wires up `CLAUDE.md`;
 3. writes `.cairn/PROJECT.md` and `.cairn/MEMORY.md` **only if they do not exist**;
 4. writes every skill into `.cairn/skills/`.
 
 Running it again is safe.
 
+Existing agent files are never lost:
+
+| Already in the repo | `AGENTS.md` | `CLAUDE.md` |
+|---|---|---|
+| nothing | created | symlink to `AGENTS.md` (an `@AGENTS.md` file if symlinks are unsupported) |
+| `CLAUDE.md` only | created | kept, `@AGENTS.md` appended so Claude Code loads the rules |
+| `AGENTS.md` only | cairn block added on top, your content kept below | symlink to `AGENTS.md` |
+| both | cairn block added on top, your content kept below | kept, `@AGENTS.md` appended |
+
 ### `cairn update`
 
-Rewrites `AGENTS.md` and `.cairn/skills/` with the versions embedded in your `cairn` binary. It **never** touches `.cairn/PROJECT.md`, `.cairn/MEMORY.md` or `.cairn/history/`. Upgrade the binary, then run `cairn update` in each project.
+Rewrites the cairn block of `AGENTS.md` (your text outside the markers is kept) and `.cairn/skills/` with the versions embedded in your `cairn` binary. An `AGENTS.md` written by cairn 0.1.0 or 0.1.1, which had no markers, is migrated. It **never** touches `.cairn/PROJECT.md`, `.cairn/MEMORY.md` or `.cairn/history/`. Upgrade the binary, then run `cairn update` in each project.
 
 ## What lands in your repository
 
 ```text
-AGENTS.md               managed  permanent rules, overwritten by `cairn update`
-CLAUDE.md -> AGENTS.md  managed  for Claude Code
+AGENTS.md               shared   cairn block (rewritten by `cairn update`) + your own text
+CLAUDE.md -> AGENTS.md  shared   for Claude Code (or your file + `@AGENTS.md`)
 .cairn/
 ├── PROJECT.md          yours    architecture, stack, layer and import rules
 ├── MEMORY.md           yours    live memory, 80 lines max

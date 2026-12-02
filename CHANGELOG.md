@@ -3,6 +3,13 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versions follow SemVer.
 While the version is `0.x`, cairn is in beta: templates and flags may change between minor versions.
 
+## [0.1.2] - 2026-12-02
+
+### Fixed
+- `init` no longer overwrites an existing `AGENTS.md`: cairn's rules go between `<!-- cairn:start -->` / `<!-- cairn:end -->` markers and the rest of the file is kept. `update` only rewrites that block.
+- An existing `CLAUDE.md` now gets an `@AGENTS.md` import, so Claude Code loads the cairn rules instead of silently ignoring them.
+- `update` migrates the unmarked `AGENTS.md` written by 0.1.0 and 0.1.1 without duplicating the rules.
+
 ## [0.1.1] - 2026-12-02
 
 ### Fixed

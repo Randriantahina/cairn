@@ -8,13 +8,12 @@ use anyhow::{Context, Result};
 use clap::ValueEnum;
 
 use super::{
-    report, skills, template, write_if_absent, write_managed, Outcome, AGENTS_FILE, CAIRN_DIR,
-    CLAUDE_FILE, HISTORY_DIR, MEMORY_FILE, PROJECT_FILE, SKILLS_DIR,
+    agents, report, skills, template, write_if_absent, write_managed, Outcome, AGENTS_FILE,
+    CAIRN_DIR, CLAUDE_FILE, HISTORY_DIR, MEMORY_FILE, PROJECT_FILE, SKILLS_DIR,
 };
 
 const GITIGNORE_FILE: &str = ".gitignore";
 const HISTORY_IGNORE_ENTRY: &str = ".cairn/history/";
-const CLAUDE_POINTER: &str = "@AGENTS.md\n";
 
 /// Macro architecture written to `.cairn/PROJECT.md`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, ValueEnum)]
@@ -52,11 +51,8 @@ pub struct InitOptions {
 pub fn run(root: &Path, options: InitOptions) -> Result<()> {
     create_dirs(root)?;
 
-    report(
-        write_managed(&root.join(AGENTS_FILE), &template(AGENTS_FILE)?)?,
-        AGENTS_FILE,
-    );
-    report(link_claude(root)?, CLAUDE_FILE);
+    report(agents::sync_agents(root)?, AGENTS_FILE);
+    report(agents::link_claude(root)?, CLAUDE_FILE);
     report(
         write_if_absent(
             &root.join(PROJECT_FILE),
@@ -87,38 +83,6 @@ fn create_dirs(root: &Path) -> Result<()> {
     }
     write_if_absent(&root.join(HISTORY_DIR).join(".gitkeep"), b"")?;
     Ok(())
-}
-
-/// Links `CLAUDE.md -> AGENTS.md`, falling back to an `@AGENTS.md` pointer file.
-/// An existing `CLAUDE.md` is never overwritten.
-fn link_claude(root: &Path) -> Result<Outcome> {
-    let path = root.join(CLAUDE_FILE);
-    if path.symlink_metadata().is_ok() {
-        return Ok(Outcome::Kept);
-    }
-    if symlink(Path::new(AGENTS_FILE), &path).is_ok() {
-        return Ok(Outcome::Created);
-    }
-    fs::write(&path, CLAUDE_POINTER).with_context(|| format!("cannot write {}", path.display()))?;
-    Ok(Outcome::Created)
-}
-
-#[cfg(unix)]
-fn symlink(target: &Path, link: &Path) -> io::Result<()> {
-    std::os::unix::fs::symlink(target, link)
-}
-
-#[cfg(windows)]
-fn symlink(target: &Path, link: &Path) -> io::Result<()> {
-    std::os::windows::fs::symlink_file(target, link)
-}
-
-#[cfg(not(any(unix, windows)))]
-fn symlink(_target: &Path, _link: &Path) -> io::Result<()> {
-    Err(io::Error::new(
-        io::ErrorKind::Unsupported,
-        "symlinks unsupported",
-    ))
 }
 
 /// Appends `.cairn/history/` to `.gitignore` unless it is already listed.
@@ -192,12 +156,57 @@ mod tests {
         assert_eq!(read(&dir, CLAUDE_FILE), read(&dir, AGENTS_FILE));
     }
 
+    // The four starting states of AGENTS.md / CLAUDE.md.
+
     #[test]
-    fn keeps_existing_claude_md() {
+    fn existing_claude_md_only_is_kept_and_imports_agents_md() {
         let dir = TempDir::new().unwrap();
-        fs::write(dir.path().join(CLAUDE_FILE), "mine").unwrap();
+        fs::write(dir.path().join(CLAUDE_FILE), "# Claude notes\n").unwrap();
+
         run(dir.path(), InitOptions::default()).unwrap();
-        assert_eq!(read(&dir, CLAUDE_FILE), "mine");
+
+        let claude = read(&dir, CLAUDE_FILE);
+        assert!(claude.starts_with("# Claude notes\n"));
+        assert!(claude.contains("@AGENTS.md"));
+        assert!(read(&dir, AGENTS_FILE).contains("Mandatory TDD Workflow"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn existing_agents_md_only_is_kept_and_linked() {
+        let dir = TempDir::new().unwrap();
+        fs::write(
+            dir.path().join(AGENTS_FILE),
+            "# Team rules\nNo ORM in jobs.\n",
+        )
+        .unwrap();
+
+        run(dir.path(), InitOptions::default()).unwrap();
+
+        let agents = read(&dir, AGENTS_FILE);
+        assert!(agents.contains("No ORM in jobs."));
+        assert!(agents.contains("Mandatory TDD Workflow"));
+        assert_eq!(
+            fs::read_link(dir.path().join(CLAUDE_FILE)).unwrap(),
+            Path::new(AGENTS_FILE)
+        );
+    }
+
+    #[test]
+    fn existing_agents_and_claude_md_are_both_kept() {
+        let dir = TempDir::new().unwrap();
+        fs::write(dir.path().join(AGENTS_FILE), "Team rules.\n").unwrap();
+        fs::write(dir.path().join(CLAUDE_FILE), "Claude notes.\n").unwrap();
+
+        run(dir.path(), InitOptions::default()).unwrap();
+        run(dir.path(), InitOptions::default()).unwrap();
+
+        let agents = read(&dir, AGENTS_FILE);
+        assert!(agents.contains("Team rules."));
+        assert_eq!(agents.matches("<!-- cairn:start -->").count(), 1);
+        let claude = read(&dir, CLAUDE_FILE);
+        assert!(claude.contains("Claude notes."));
+        assert_eq!(claude.matches("@AGENTS.md").count(), 1);
     }
 
     #[test]
