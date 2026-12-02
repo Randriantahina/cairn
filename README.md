@@ -8,8 +8,8 @@ What it enforces:
 - **Engineering rules**: SOLID, design patterns, framework conventions first, native idioms for Rust / Go / C / Zig.
 - **Mandatory TDD**: Red-Green-Refactor, tests and linter run before a task counts as done.
 - **Architecture**: auto-detect (follow what exists, ask when the repo is empty or ambiguous), or DDD, Hexagonal, MVVM.
-- **Memory**: one `MEMORY.md` capped at 80 lines, older details rotated to `.cairn/history/`.
-- **Skills**: procedures the agent reads before acting (commit, grill-me, SOLID audit, archive).
+- **Memory**: one `MEMORY.md` capped at 80 lines; when full, the session is archived to `.cairn/history/` and memory purged below 50 lines.
+- **Skills**: procedures the agent reads before acting: commit, grill-me, SOLID audit, archive-session, security audit, PR review, SQL performance.
 
 Compatible with every agent that reads `AGENTS.md`, plus Claude Code through a `CLAUDE.md` symlink.
 
@@ -55,7 +55,8 @@ CLAUDE.md -> AGENTS.md
 ├── PROJECT.md          # yours: architecture and conventions
 ├── MEMORY.md           # yours: live memory, 80 lines max
 ├── history/            # yours: archived sessions, never read at startup
-└── skills/             # managed: commit, grill-me, solid-patterns, archive-session
+└── skills/             # managed: commit, grill-me, solid-patterns, archive-session,
+                        #          security-audit, pr-review, sql-perf
 ```
 
 ## Development
