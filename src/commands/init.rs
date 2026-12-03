@@ -281,6 +281,16 @@ mod tests {
     }
 
     #[test]
+    fn memory_rules_never_depend_on_the_end_of_a_session() {
+        let agents = String::from_utf8(template(AGENTS_FILE).unwrap()).unwrap();
+        assert!(agents.contains("**When you complete a task**"));
+        assert!(agents.contains(".cairn/history/YYYY-MM-DD.md"));
+        assert!(!agents.contains("end of a work session"));
+        let archive = String::from_utf8(template("skills/archive-session.md").unwrap()).unwrap();
+        assert!(!archive.contains("end of a work session"));
+    }
+
+    #[test]
     fn commit_skill_guards_against_build_output() {
         let skill = String::from_utf8(template("skills/commit.md").unwrap()).unwrap();
         assert!(skill.contains("Check `.gitignore`"));

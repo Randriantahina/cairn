@@ -1,14 +1,16 @@
 # Skill: Archive Session
 
-Trigger: `.cairn/MEMORY.md` reaches or would exceed **80 lines**, at the end of a work session, or when the user asks to archive.
+Trigger: `.cairn/MEMORY.md` reaches or would exceed **80 lines**, or the user asks to archive.
 
-Goal: summarize the session into cold storage, then purge `MEMORY.md` **below 50 lines** so the next sessions have room to grow before the 80-line hard limit.
+Routine archiving happens per task (see AGENTS.md, Memory): each completed task already has its entry in `.cairn/history/`. This skill is the safety net when `MEMORY.md` grows anyway.
+
+Goal: move what is finished or stale into cold storage, then purge `MEMORY.md` **below 50 lines** so it has room to grow before the 80-line hard limit.
 
 ## Procedure
 
 1. Count the lines of `.cairn/MEMORY.md` (`wc -l .cairn/MEMORY.md`).
 2. Identify what is **finished or stale**: completed tasks, resolved decisions, past debugging notes, outdated state.
-3. Write a session summary (what was done, decisions and why, notes) plus those details to `.cairn/history/YYYY-MM-DD.md` (today's date, ISO format). Create the file if missing. If it exists, append a new section; never rewrite older content.
+3. Write what was done, decisions and why, and the notes being removed to `.cairn/history/YYYY-MM-DD.md` (today's date, ISO format). Create the file if missing. If it exists, append a new section; never rewrite older content.
 4. Purge `.cairn/MEMORY.md`, keeping only what the next session needs:
    - Current focus
    - Current state (what works, what is broken)
