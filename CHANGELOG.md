@@ -3,7 +3,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versions follow SemVer.
 While the version is `0.x`, cairn is in beta: templates and flags may change between minor versions.
 
-## [Unreleased]
+## [0.1.3] - 2026-12-03
 
 ### Changed
 - History is written per task, not per session: an agent never sees the end of a session, so history was almost never written. Each completed task now appends an entry to `.cairn/history/YYYY-MM-DD.md`, and `MEMORY.md` holds the current state only.
