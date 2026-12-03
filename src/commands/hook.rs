@@ -9,12 +9,12 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
 use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
-use super::{Outcome, AGENTS_FILE, CAIRN_DIR, CLAUDE_FILE, MEMORY_FILE};
+use super::{Outcome, AGENTS_FILE, CAIRN_DIR, CLAUDE_FILE, HISTORY_DIR, MEMORY_FILE};
 
 pub const SETTINGS_FILE: &str = ".claude/settings.json";
 /// Never blocks by accident: skipped where cairn is missing, and an older cairn without
@@ -23,6 +23,8 @@ pub const HOOK_COMMAND: &str =
     "if command -v cairn >/dev/null 2>&1; then cairn hook stop 2>/dev/null || true; fi";
 const HOOK_SIGNATURE: &str = "cairn hook stop";
 const MAX_LISTED: usize = 5;
+/// Older commits are not checked for a history entry: they were dealt with, or made by hand.
+const RECENT_COMMIT: Duration = Duration::from_secs(60 * 60);
 
 /// Paths that are not project code: cairn's own files and agent settings.
 fn is_excluded(path: &str) -> bool {
@@ -56,35 +58,77 @@ pub fn stop(input: &str, fallback_cwd: &Path) -> Result<Option<String>> {
         .as_str()
         .map_or_else(|| fallback_cwd.to_path_buf(), Into::into);
 
-    let stale = stale_changes(&root);
-    if stale.is_empty() {
+    if !root.join(CAIRN_DIR).is_dir() {
         return Ok(None);
     }
-    Ok(Some(reason(&stale)))
-}
-
-/// What changed after `MEMORY.md` was last written. Empty when cairn or git is absent.
-fn stale_changes(root: &Path) -> Vec<String> {
-    if !root.join(CAIRN_DIR).is_dir() {
-        return Vec::new();
-    }
     let Some(memory) = modified(&root.join(MEMORY_FILE)) else {
-        return Vec::new();
+        return Ok(None);
     };
     let Some(status) = git(
-        root,
+        &root,
         &["status", "--porcelain=v1", "-z", "--untracked-files=all"],
     ) else {
-        return Vec::new();
+        return Ok(None);
     };
+    let commit = last_commit(&root);
 
-    let mut stale: Vec<String> = changed_paths(&status)
+    let stale = stale_changes(&root, &status, memory, commit.as_ref());
+    let missing = commit.filter(|commit| lacks_history(&root, commit));
+    let reasons: Vec<String> = [
+        (!stale.is_empty()).then(|| memory_reason(&stale)),
+        missing.map(|commit| history_reason(&commit.sha)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    Ok((!reasons.is_empty()).then(|| format!("cairn: {}", reasons.join(" "))))
+}
+
+/// The last commit of the repository.
+struct Commit {
+    sha: String,
+    time: SystemTime,
+    files: Vec<String>,
+}
+
+impl Commit {
+    fn touches_code(&self) -> bool {
+        self.files.iter().any(|file| !is_excluded(file))
+    }
+
+    fn touches(&self, prefix: &str) -> bool {
+        self.files.iter().any(|file| file.starts_with(prefix))
+    }
+}
+
+fn last_commit(root: &Path) -> Option<Commit> {
+    let log = git(root, &["log", "-1", "--format=%h %ct", "--name-only"])?;
+    let mut lines = log.lines();
+    let (sha, time) = lines.next()?.split_once(' ')?;
+    Some(Commit {
+        sha: sha.to_owned(),
+        time: UNIX_EPOCH + Duration::from_secs(time.parse().ok()?),
+        files: lines
+            .filter(|line| !line.is_empty())
+            .map(str::to_owned)
+            .collect(),
+    })
+}
+
+/// What changed after `MEMORY.md` was last written: changed files, then the last commit.
+fn stale_changes(
+    root: &Path,
+    status: &str,
+    memory: SystemTime,
+    commit: Option<&Commit>,
+) -> Vec<String> {
+    let mut stale: Vec<String> = changed_paths(status)
         .into_iter()
         .filter(|path| !is_excluded(path))
         .filter(|path| modified(&root.join(path)).is_some_and(|time| time > memory))
         .collect();
-    if let Some(commit) = commit_without_memory(root, memory) {
-        stale.push(commit);
+    if let Some(commit) = commit.filter(|commit| commit_without_memory(commit, memory)) {
+        stale.push(format!("last commit {}", commit.sha));
     }
     stale
 }
@@ -103,34 +147,59 @@ fn changed_paths(status: &str) -> Vec<String> {
     paths
 }
 
-/// The last commit, if it is newer than `MEMORY.md`, changed code and left memory out.
-fn commit_without_memory(root: &Path, memory: SystemTime) -> Option<String> {
-    let log = git(root, &["log", "-1", "--format=%h %ct", "--name-only"])?;
-    let mut lines = log.lines();
-    let (sha, time) = lines.next()?.split_once(' ')?;
-    let committed = UNIX_EPOCH + std::time::Duration::from_secs(time.parse().ok()?);
-    let memory_secs = memory.duration_since(UNIX_EPOCH).ok()?.as_secs();
-    if committed <= UNIX_EPOCH + std::time::Duration::from_secs(memory_secs) {
-        return None;
-    }
-    let files: Vec<&str> = lines.filter(|line| !line.is_empty()).collect();
-    let touches_code = files.iter().any(|file| !is_excluded(file));
-    let touches_memory = files.contains(&MEMORY_FILE);
-    (touches_code && !touches_memory).then(|| format!("last commit {sha}"))
+/// The commit is newer than `MEMORY.md`, changed code and left memory out.
+/// Commit times have one-second precision, so `MEMORY.md` is compared at that precision.
+fn commit_without_memory(commit: &Commit, memory: SystemTime) -> bool {
+    commit.time > whole_seconds(memory)
+        && commit.touches_code()
+        && !commit.files.iter().any(|f| f == MEMORY_FILE)
 }
 
-fn reason(stale: &[String]) -> String {
+/// A recent commit changed code, has no history file, and no history entry was written since.
+fn lacks_history(root: &Path, commit: &Commit) -> bool {
+    let recent = SystemTime::now()
+        .duration_since(commit.time)
+        .map_or(true, |age| age < RECENT_COMMIT);
+    let written_since =
+        last_history_write(root).is_some_and(|time| whole_seconds(time) >= commit.time);
+    recent && commit.touches_code() && !commit.touches(HISTORY_DIR) && !written_since
+}
+
+/// The newest modification of a history entry, `.gitkeep` aside.
+fn last_history_write(root: &Path) -> Option<SystemTime> {
+    fs::read_dir(root.join(HISTORY_DIR))
+        .ok()?
+        .flatten()
+        .filter(|entry| entry.file_name() != ".gitkeep")
+        .filter_map(|entry| modified(&entry.path()))
+        .max()
+}
+
+fn whole_seconds(time: SystemTime) -> SystemTime {
+    let secs = time.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    UNIX_EPOCH + Duration::from_secs(secs)
+}
+
+fn memory_reason(stale: &[String]) -> String {
     let mut listed: Vec<&str> = stale.iter().take(MAX_LISTED).map(String::as_str).collect();
     if stale.len() > MAX_LISTED {
         listed.push("...");
     }
     format!(
-        "cairn: code changed after .cairn/MEMORY.md was last updated ({}). \
+        "Code changed after .cairn/MEMORY.md was last updated ({}). \
          Before ending your response, follow AGENTS.md section 4 (Memory): update \
          .cairn/MEMORY.md with the current state, and if a task is now complete, append \
          its entry to .cairn/history/YYYY-MM-DD.md. If nothing is worth recording, say so \
          in one line and stop.",
         listed.join(", ")
+    )
+}
+
+fn history_reason(sha: &str) -> String {
+    format!(
+        "The last commit {sha} has no history entry. If it completes a task, append its \
+         entry to .cairn/history/YYYY-MM-DD.md (AGENTS.md section 4), with the commit sha. \
+         If it does not complete a task, say so in one line and stop."
     )
 }
 
@@ -209,7 +278,18 @@ mod tests {
     // --- helpers -------------------------------------------------------------
 
     fn git(dir: &Path, args: &[&str]) {
-        let status = Command::new("git")
+        git_dated(dir, args, None);
+    }
+
+    /// Runs git, with a commit date when given (`%ct` reads the committer date).
+    fn git_dated(dir: &Path, args: &[&str], date: Option<&str>) {
+        let mut command = Command::new("git");
+        if let Some(date) = date {
+            command
+                .env("GIT_COMMITTER_DATE", date)
+                .env("GIT_AUTHOR_DATE", date);
+        }
+        let status = command
             .arg("-C")
             .arg(dir)
             .args([
@@ -245,9 +325,10 @@ mod tests {
         write_at(dir.path(), "src/lib.rs", "fn a() {}\n", OLD);
         write_at(dir.path(), MEMORY_FILE, "# memory\n", OLD);
         git(dir.path(), &["add", "-A"]);
-        git(
+        git_dated(
             dir.path(),
-            &["commit", "-qm", "init", "--date", "2000-01-01T00:00:00"],
+            &["commit", "-qm", "init"],
+            Some("2000-01-01T00:00:00"),
         );
         dir
     }
@@ -317,12 +398,61 @@ mod tests {
         assert!(check(dir.path()).unwrap().contains("last commit"));
     }
 
+    const HISTORY_ENTRY: &str = ".cairn/history/2026-01-01.md";
+
     #[test]
-    fn lets_a_commit_that_includes_memory_stop() {
+    fn lets_a_commit_with_memory_and_history_stop() {
         let dir = project();
         write_at(dir.path(), "src/lib.rs", "fn b() {}\n", RECENT);
         write_at(dir.path(), MEMORY_FILE, "# memory v2\n", RECENT);
-        git(dir.path(), &["commit", "-qam", "code and memory"]);
+        write_at(dir.path(), HISTORY_ENTRY, "## task\n", RECENT);
+        git(dir.path(), &["add", "-A"]);
+        git(dir.path(), &["commit", "-qm", "code, memory and history"]);
+        assert_eq!(check(dir.path()), None);
+    }
+
+    #[test]
+    fn blocks_on_a_fresh_commit_without_history() {
+        let dir = project();
+        write_at(dir.path(), "src/lib.rs", "fn b() {}\n", RECENT);
+        write_at(dir.path(), MEMORY_FILE, "# memory v2\n", RECENT);
+        git(dir.path(), &["commit", "-qam", "code and memory only"]);
+        let reason = check(dir.path()).expect("should block");
+        assert!(reason.contains("no history entry"));
+        assert!(!reason.contains("changed after"));
+    }
+
+    #[test]
+    fn lets_it_stop_once_history_is_written_after_the_commit() {
+        let dir = project();
+        write_at(dir.path(), "src/lib.rs", "fn b() {}\n", RECENT);
+        write_at(dir.path(), MEMORY_FILE, "# memory v2\n", RECENT);
+        git(dir.path(), &["commit", "-qam", "code and memory only"]);
+        write_at(dir.path(), HISTORY_ENTRY, "## task\n", NOW);
+        assert_eq!(check(dir.path()), None);
+    }
+
+    #[test]
+    fn ignores_history_for_an_old_commit() {
+        let dir = project();
+        write_at(dir.path(), "src/lib.rs", "fn longer() {}\n", OLD);
+        write_at(dir.path(), MEMORY_FILE, "# memory v2\n", OLD);
+        let two_hours_ago = (SystemTime::now() - Duration::from_secs(7200))
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let date = format!("@{two_hours_ago} +0000");
+        git_dated(dir.path(), &["commit", "-qam", "old"], Some(&date));
+        write_at(dir.path(), MEMORY_FILE, "# memory v2\n", RECENT);
+        assert_eq!(check(dir.path()), None);
+    }
+
+    #[test]
+    fn ignores_history_for_a_commit_without_code() {
+        let dir = project();
+        write_at(dir.path(), AGENTS_FILE, "rules\n", RECENT);
+        git(dir.path(), &["add", "-A"]);
+        git(dir.path(), &["commit", "-qm", "rules only"]);
         assert_eq!(check(dir.path()), None);
     }
 

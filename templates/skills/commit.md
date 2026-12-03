@@ -32,7 +32,7 @@ Conventional Commits, written in **English**:
 1. Run `git status` and `git diff --staged` (or `git diff`) to see exactly what will be committed.
 2. Check `.gitignore`: it must exist and cover the stack's build output, dependencies and local files (e.g. Rust `target/`; Node `node_modules/`, `dist/`; PHP `vendor/`; Python `__pycache__/`, `.venv/`; plus `.env`). If it is missing or incomplete, create or fix it first, as its own `chore: add gitignore` commit, and re-run `git status` until no generated file is listed.
 3. Run the project's tests and linter. Stop if anything fails.
-4. Split unrelated changes into separate atomic commits. Stage files explicitly by path.
+4. Split unrelated changes into separate atomic commits. Stage files explicitly by path. When the commit completes a task, stage `.cairn/MEMORY.md` and today's `.cairn/history/` entry with the code.
 5. Propose the message(s) and the list of staged files to the user and WAIT for approval.
 6. Commit. Push only if the user approved the push too.
 

@@ -296,6 +296,7 @@ mod tests {
         assert!(agents.contains("**When you complete a task**"));
         assert!(agents.contains(".cairn/history/YYYY-MM-DD.md"));
         assert!(!agents.contains("end of a work session"));
+        assert!(agents.contains("a fresh code commit has no history entry"));
         let archive = String::from_utf8(template("skills/archive-session.md").unwrap()).unwrap();
         assert!(!archive.contains("end of a work session"));
     }
