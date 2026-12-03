@@ -99,7 +99,7 @@ Memory is written while you work, never "at the end of the session": you cannot 
   2. Remove the finished task from `MEMORY.md` and update its state and next steps.
 - Commit `.cairn/MEMORY.md` and the history entry together with the code they describe.
 - Hard limit: **80 lines**. If `MEMORY.md` still grows past it, run `.cairn/skills/archive-session.md`.
-- In Claude Code, a cairn `Stop` hook checks this after every response and sends you back if code changed but `MEMORY.md` did not.
+- In Claude Code, a cairn `Stop` hook checks this after every response and sends you back if code changed but `MEMORY.md` did not, or if a fresh code commit has no history entry.
 
 ### Skills
 
