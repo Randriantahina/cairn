@@ -3,6 +3,12 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versions follow SemVer.
 While the version is `0.x`, cairn is in beta: templates and flags may change between minor versions.
 
+## [0.1.4] - 2026-12-03
+
+### Added
+- The `Stop` hook also checks the history: a code commit less than an hour old with no `.cairn/history/` entry, committed with it or written after it, sends the agent back once to write it.
+- `commit` skill: stage `MEMORY.md` and today's history entry with the code when the commit completes a task.
+
 ## [0.1.3] - 2026-12-03
 
 ### Changed

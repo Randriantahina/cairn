@@ -105,7 +105,7 @@ An agent never sees the end of a session, so cairn never waits for it:
 - **After each response that changed code**, `MEMORY.md` reflects the current state.
 - **When a task is completed**, the agent appends an entry to `.cairn/history/YYYY-MM-DD.md` (what was done, decisions, files, commit) and removes the task from `MEMORY.md`.
 
-These rules work with every agent that reads `AGENTS.md`. In Claude Code, cairn also enforces them: `cairn init` registers `cairn hook stop` as a `Stop` hook. After each response, it checks whether code changed (uncommitted files, or the last commit) after `MEMORY.md` was last written; if so, it sends the agent back to update the memory, once. It does nothing where cairn is not installed, outside a cairn project, or outside a git repository.
+These rules work with every agent that reads `AGENTS.md`. In Claude Code, cairn also enforces them: `cairn init` registers `cairn hook stop` as a `Stop` hook. After each response, it checks whether code changed (uncommitted files, or the last commit) after `MEMORY.md` was last written; if so, it sends the agent back to update the memory, once. It does the same when a code commit less than an hour old has no `.cairn/history/` entry, committed with it or written after it. It does nothing where cairn is not installed, outside a cairn project, or outside a git repository.
 
 Projects initialized with 0.1.2 or earlier: run `cairn update`, then `cairn init` once to add the hook (it keeps `PROJECT.md` and `MEMORY.md`).
 
