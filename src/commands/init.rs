@@ -8,8 +8,8 @@ use anyhow::{Context, Result};
 use clap::ValueEnum;
 
 use super::{
-    agents, report, skills, template, write_if_absent, write_managed, Outcome, AGENTS_FILE,
-    CAIRN_DIR, CLAUDE_FILE, HISTORY_DIR, MEMORY_FILE, PROJECT_FILE, SKILLS_DIR,
+    agents, hook, report, skills, template, warn, write_if_absent, write_managed, Outcome,
+    AGENTS_FILE, CAIRN_DIR, CLAUDE_FILE, HISTORY_DIR, MEMORY_FILE, PROJECT_FILE, SKILLS_DIR,
 };
 
 const GITIGNORE_FILE: &str = ".gitignore";
@@ -45,6 +45,8 @@ impl Architecture {
 pub struct InitOptions {
     pub arch: Architecture,
     pub private_history: bool,
+    /// Skip the Claude Code `Stop` hook in `.claude/settings.json`.
+    pub no_hooks: bool,
 }
 
 /// Installs cairn into the repository rooted at `root`.
@@ -72,6 +74,14 @@ pub fn run(root: &Path, options: InitOptions) -> Result<()> {
 
     if options.private_history {
         report(ignore_history(root)?, GITIGNORE_FILE);
+    }
+
+    if !options.no_hooks {
+        // A broken settings file must not undo the rest of the install.
+        match hook::install(root) {
+            Ok(outcome) => report(outcome, hook::SETTINGS_FILE),
+            Err(err) => warn(&format!("skipped the Claude Code hook: {err:#}")),
+        }
     }
     Ok(())
 }
@@ -295,6 +305,34 @@ mod tests {
         let skill = String::from_utf8(template("skills/commit.md").unwrap()).unwrap();
         assert!(skill.contains("Check `.gitignore`"));
         assert!(skill.contains("`target/`"));
+    }
+
+    #[test]
+    fn installs_the_claude_stop_hook_by_default() {
+        let dir = init(InitOptions::default());
+        let settings = read(&dir, hook::SETTINGS_FILE);
+        assert!(settings.contains("cairn hook stop"));
+    }
+
+    #[test]
+    fn skips_the_claude_stop_hook_with_no_hooks() {
+        let dir = init(InitOptions {
+            no_hooks: true,
+            ..InitOptions::default()
+        });
+        assert!(!dir.path().join(hook::SETTINGS_FILE).exists());
+    }
+
+    #[test]
+    fn a_broken_settings_file_does_not_stop_init() {
+        let dir = TempDir::new().unwrap();
+        fs::create_dir_all(dir.path().join(".claude")).unwrap();
+        fs::write(dir.path().join(hook::SETTINGS_FILE), "{ broken").unwrap();
+
+        run(dir.path(), InitOptions::default()).unwrap();
+
+        assert_eq!(read(&dir, hook::SETTINGS_FILE), "{ broken");
+        assert!(dir.path().join(MEMORY_FILE).is_file());
     }
 
     #[test]
