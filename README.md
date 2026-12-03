@@ -13,7 +13,7 @@ One command writes an `AGENTS.md` the agent reads at every session, a `.cairn/` 
 - **Every session starts from zero.** Cairn makes the agent read the architecture and the current state first, then summarize them in 3 lines before touching code.
 - **Agents drift from good practice.** Cairn enforces SOLID, framework conventions first, native language idioms and mandatory TDD (Red-Green-Refactor, tests and linter run before "done").
 - **Agents invent structure.** In auto-detect mode, the agent follows the existing layout; if the repo is empty or ambiguous, it must stop and ask which architecture to use.
-- **Memory bloats context.** `MEMORY.md` is capped at 80 lines; finished work is archived to `.cairn/history/`, which is never read at startup.
+- **Memory bloats context.** `MEMORY.md` is capped at 80 lines; each completed task gets an entry in `.cairn/history/`, which is never read at startup.
 
 ## Install
 
@@ -47,18 +47,20 @@ Then start your agent as usual. It reads `AGENTS.md` (or `CLAUDE.md`, which poin
 
 ## Commands
 
-### `cairn init [--arch <ARCH>] [--private-history]`
+### `cairn init [--arch <ARCH>] [--private-history] [--no-hooks]`
 
 | Option | Values | Effect |
 |---|---|---|
 | `--arch` | `default` (auto-detect), `ddd`, `hexagonal`, `mvvm` | Architecture model written to `.cairn/PROJECT.md` |
 | `--private-history` | flag | Adds `.cairn/history/` to `.gitignore` |
+| `--no-hooks` | flag | Skips the Claude Code `Stop` hook in `.claude/settings.json` |
 
 It:
 1. creates `.cairn/`, `.cairn/skills/` and `.cairn/history/` (with a `.gitkeep`);
 2. writes cairn's rules into `AGENTS.md` between `<!-- cairn:start -->` and `<!-- cairn:end -->`, and wires up `CLAUDE.md`;
 3. writes `.cairn/PROJECT.md` and `.cairn/MEMORY.md` **only if they do not exist**;
-4. writes every skill into `.cairn/skills/`.
+4. writes every skill into `.cairn/skills/`;
+5. adds the cairn `Stop` hook to `.claude/settings.json`, keeping your other settings and hooks (see [Autonomous memory](#autonomous-memory)).
 
 Running it again is safe.
 
@@ -83,7 +85,7 @@ CLAUDE.md -> AGENTS.md  shared   for Claude Code (or your file + `@AGENTS.md`)
 .cairn/
 ├── PROJECT.md          yours    architecture, stack, layer and import rules
 ├── MEMORY.md           yours    live memory, 80 lines max
-├── history/            yours    archived sessions, never read at startup
+├── history/            yours    one entry per completed task, never read at startup
 └── skills/             managed  procedures, overwritten by `cairn update`
 ```
 
@@ -94,7 +96,18 @@ Commit `.cairn/` with your code so every teammate and every agent shares the sam
 1. **Session startup & architecture check**: read `PROJECT.md` and `MEMORY.md`, never `history/`; follow the existing architecture or stop and ask; summarize in 3 lines.
 2. **Engineering rules**: SOLID with Services / Repositories / DTOs; Strategy, Factory, State, Observer, Decorator over `if/else` chains; abstractions for all I/O; framework primitives first (Laravel FormRequests, Policies, Jobs; NestJS Guards, Pipes, ...); traits, enums and explicit errors in Rust, Go, C, Zig.
 3. **Mandatory TDD**: failing test first, minimal code, refactor, then tests and linter must pass.
-4. **Memory & skills**: overwrite stale memory after each task; trigger skills by context.
+4. **Memory & skills**: `MEMORY.md` holds the current state only; each completed task gets a history entry; skills are triggered by context.
+
+## Autonomous memory
+
+An agent never sees the end of a session, so cairn never waits for it:
+
+- **After each response that changed code**, `MEMORY.md` reflects the current state.
+- **When a task is completed**, the agent appends an entry to `.cairn/history/YYYY-MM-DD.md` (what was done, decisions, files, commit) and removes the task from `MEMORY.md`.
+
+These rules work with every agent that reads `AGENTS.md`. In Claude Code, cairn also enforces them: `cairn init` registers `cairn hook stop` as a `Stop` hook. After each response, it checks whether code changed (uncommitted files, or the last commit) after `MEMORY.md` was last written; if so, it sends the agent back to update the memory, once. It does nothing where cairn is not installed, outside a cairn project, or outside a git repository.
+
+Projects initialized with 0.1.2 or earlier: run `cairn update`, then `cairn init` once to add the hook (it keeps `PROJECT.md` and `MEMORY.md`).
 
 ## Architectures
 
@@ -114,7 +127,7 @@ Each model states which layer may import which.
 | `commit` | Before any commit or push: user approval, Conventional Commits in English, 50-char subject |
 | `grill-me` | Vague or large request: 3 to 5 short questions before any code |
 | `solid-patterns` | Review, refactor or design smell: SRP / OCP / DIP audit and a test-guarded refactoring plan |
-| `archive-session` | Memory near 80 lines or end of session: summary to `history/`, memory purged below 50 lines |
+| `archive-session` | Memory near 80 lines, or on request: finished details to `history/`, memory purged below 50 lines |
 | `security-audit` | Auth, input, secrets, payments: secrets, SQLi / XSS / CSRF, access control and IDOR |
 | `pr-review` | Before a merge: diff review graded `[BLOQUANT]`, `[SUGGESTION]`, `[NITPICK]` |
 | `sql-perf` | Queries and migrations: N+1, indexes on `WHERE` / `JOIN` / `ORDER BY`, no unbounded `SELECT *` |
