@@ -1,7 +1,7 @@
 # Active Memory
 
-<!-- Hard limit: 80 lines. Overwrite stale facts, never append a log.
-     Archive finished details to .cairn/history/YYYY-MM-DD.md. -->
+<!-- Current state only, 80 lines max. Overwrite stale facts, never append a log.
+     Each completed task gets an entry in .cairn/history/YYYY-MM-DD.md. -->
 
 Last updated: never
 

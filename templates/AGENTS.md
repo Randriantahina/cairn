@@ -83,9 +83,23 @@ For a bug fix, the RED test must reproduce the bug first.
 
 ### Memory
 
-- After every completed task, update `.cairn/MEMORY.md`. **Overwrite** obsolete information; do not append a log.
-- Hard limit: **80 lines**. If the file would exceed it, move finished details to `.cairn/history/YYYY-MM-DD.md` (today's date) first, then purge `MEMORY.md` below 50 lines. See `.cairn/skills/archive-session.md`.
-- `MEMORY.md` holds only what the next session needs: current focus, state, open decisions, next steps, known pitfalls.
+Memory is written while you work, never "at the end of the session": you cannot see when a session ends.
+
+- **`.cairn/MEMORY.md` is the current state only**: current focus, state, open decisions, next steps, known pitfalls. No log of finished work, no plans for later sprints. **Overwrite** stale facts; never append.
+- **When you change code and end your response**, `MEMORY.md` must already reflect it. A task still in progress: update its current focus and state.
+- **When you complete a task**, in the same response:
+  1. Append its entry to `.cairn/history/YYYY-MM-DD.md` (today's date; create the file if missing; never rewrite older entries):
+     ```markdown
+     ## <short task title>
+     - Done: <what changed, in one or two lines>
+     - Decisions: <choice and why, or "none">
+     - Files: <main files or folders touched>
+     - Commit: <sha, or "not committed yet">
+     ```
+  2. Remove the finished task from `MEMORY.md` and update its state and next steps.
+- Commit `.cairn/MEMORY.md` and the history entry together with the code they describe.
+- Hard limit: **80 lines**. If `MEMORY.md` still grows past it, run `.cairn/skills/archive-session.md`.
+- In Claude Code, a cairn `Stop` hook checks this after every response and sends you back if code changed but `MEMORY.md` did not.
 
 ### Skills
 
@@ -96,7 +110,7 @@ Skills are procedures in `.cairn/skills/`. Read the matching skill BEFORE acting
 | Before any `git commit` or `git push` | `commit.md` |
 | A complex, vague or underspecified request | `grill-me.md` |
 | Reviewing or refactoring code, or a design smell | `solid-patterns.md` |
-| `MEMORY.md` near 80 lines, or end of a work session | `archive-session.md` |
+| `MEMORY.md` near 80 lines, or the user asks to archive | `archive-session.md` |
 | Auth, user input, uploads, secrets, payments, or before a release | `security-audit.md` |
 | Before opening or merging a PR, or when asked for a review | `pr-review.md` |
 | Writing or reviewing database queries, migrations, or a slow endpoint | `sql-perf.md` |

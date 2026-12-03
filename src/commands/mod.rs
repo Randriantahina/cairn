@@ -1,6 +1,7 @@
 //! CLI commands and the embedded template store they share.
 
 pub mod agents;
+pub mod hook;
 pub mod init;
 pub mod update;
 
@@ -49,6 +50,11 @@ impl Outcome {
 /// Prints one aligned status line, e.g. `  created  AGENTS.md`.
 pub fn report(outcome: Outcome, path: &str) {
     println!("  {:>9}  {path}", outcome.label());
+}
+
+/// Prints a non-fatal warning line.
+pub fn warn(message: &str) {
+    println!("  {:>9}  {message}", "warning".yellow());
 }
 
 /// Returns the bytes of an embedded template.
