@@ -38,6 +38,8 @@ For each file or module in scope, check and report:
 - Go: small interfaces defined by the consumer; errors wrapped with `%w`; no getters/setters by default.
 - C / Zig: explicit ownership comments, single cleanup path, allocators passed in.
 - TypeScript: discriminated unions, `readonly`, no `any`.
+- Dart: sound null safety, avoid `!` and `dynamic`; `final` fields and `const` constructors; `sealed` classes with exhaustive `switch`; records for small grouped values; zero `dart analyze` warnings.
+- Flutter: small widget classes rather than `_buildX()` helper methods; no business logic or I/O in `build()`; check `context.mounted` after an `await`; dispose controllers and subscriptions.
 - PHP / Laravel: FormRequests for validation, Policies for authz, Actions/Services for logic, Eloquent kept out of controllers.
 
 ## Output

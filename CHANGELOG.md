@@ -3,6 +3,11 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versions follow SemVer.
 While the version is `0.x`, cairn is in beta: templates and flags may change between minor versions.
 
+## [0.1.5] - 2026-12-20
+
+### Added
+- Dart and Flutter guidance: idioms in `solid-patterns`, framework conventions and `pubspec.yaml` in `AGENTS.md`, ignored folders in `commit`.
+
 ## [0.1.4] - 2026-12-03
 
 ### Added

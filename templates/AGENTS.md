@@ -18,7 +18,7 @@ At the start of EVERY session, before any other action:
 
 If `.cairn/PROJECT.md` declares `Mode: auto-detect`:
 
-- Inspect the existing tree, manifests (`Cargo.toml`, `package.json`, `composer.json`, `go.mod`, `pyproject.toml`, ...) and entry points.
+- Inspect the existing tree, manifests (`Cargo.toml`, `package.json`, `composer.json`, `go.mod`, `pyproject.toml`, `pubspec.yaml`, ...) and entry points.
 - Follow the conventions already in place, strictly (e.g. MVC on Laravel, idiomatic module layout in Rust). Do not introduce a competing structure.
 - If the repository is empty, or the architecture is ambiguous or unknown: **STOP immediately.** Write no code. Ask the user which architecture to adopt (MVC, DDD, Hexagonal, MVVM, Clean, other). Record the answer in `.cairn/PROJECT.md`, replacing `Mode: auto-detect`, then continue.
 
@@ -50,6 +50,7 @@ Before building any custom structure, use the native primitives of the detected 
 
 - Laravel / PHP: FormRequests, Policies, Observers, Events/Listeners, Jobs, Mailables, Services.
 - NestJS / Angular: Modules, Guards, Interceptors, Pipes, Providers.
+- Flutter: `Form` / `FormField`, `ThemeData`, `Navigator` / `Router`, `FutureBuilder` / `StreamBuilder`, `ValueNotifier` / `ChangeNotifier`. Keep the state management the project already uses.
 - Other frameworks: identify their equivalents first, then use them.
 
 ### Low-Level & Non-OOP Languages (Rust, C, Go, Zig, ...)
