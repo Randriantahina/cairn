@@ -129,6 +129,8 @@ It then offers to let Claude Code run your tests and linters without asking (def
 | `shadcn` | a shadcn `components.json` |
 | `rust` | `Cargo.toml` |
 
+`AGENTS.md` imports each installed guide (`@.cairn/stacks/...`), so Claude Code loads them at startup; other agents are told to read them.
+
 When rules disagree: `PROJECT.md`, then the stack guides, then the core. The Laravel guide is partly adapted from [ludoguenet/laravel-standards](https://github.com/ludoguenet/laravel-standards) (MIT).
 
 ## Architectures

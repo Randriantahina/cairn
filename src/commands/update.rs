@@ -17,8 +17,6 @@ pub fn run(root: &Path) -> Result<()> {
         bail!("no {CAIRN_DIR}/ directory here: run `cairn init` first");
     }
 
-    report(agents::sync_agents(root)?, AGENTS_FILE);
-
     let skills_dir = root.join(SKILLS_DIR);
     fs::create_dir_all(&skills_dir)
         .with_context(|| format!("cannot create {}", skills_dir.display()))?;
@@ -29,6 +27,7 @@ pub fn run(root: &Path) -> Result<()> {
 
     // Only the chosen guides are refreshed: adding one is the user's decision.
     packs::sync_stacks(root, &[])?;
+    report(agents::sync_agents(root)?, AGENTS_FILE);
     if packs::installed(root).is_empty() {
         warn("no stack guide yet: run `cairn init` to choose your stacks");
     }

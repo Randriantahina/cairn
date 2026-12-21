@@ -35,6 +35,8 @@ If Laravel Boost is installed, use it for version-specific documentation and fol
 - Migrations stay compatible with the running code: add, migrate, then remove, across deploys.
 - Money is integer cents.
 
+- Contended rows: lock them in primary-key order to avoid deadlocks. SQLite ignores `lockForUpdate`: verify locking on the production engine, or say it was not.
+
 ## API
 
 - Every model response goes through an API Resource listing its fields; `whenLoaded()` for relations.
@@ -42,8 +44,27 @@ If Laravel Boost is installed, use it for version-specific documentation and fol
 - Paginate every list with a maximum page size; allow-list filters and sort keys.
 - Removing or retyping a field needs a new API version.
 
+## Performance
+
+- No unbounded `get()`: paginate, and use `chunkById()` / `lazyById()` for loops that modify what they filter.
+- Count and aggregate in the database (`exists`, `count`, `sum`); index what you filter and sort on, checked with `explain`.
+- Cache only measured, read-heavy values: key with every dimension (tenant, user, locale), explicit TTL, invalidation on every write. Never cache balances, stock or authorization.
+
+## Production
+
+- Constant log messages with data in the context array; never `$request->all()`, headers, tokens or model dumps.
+- CI blocks on tests, Pint, static analysis, `composer audit` and the asset build; no `|| true` on a gate.
+- `APP_DEBUG=false`. Keep a health route checking local dependencies only; monitor failed jobs.
+- Database and file backups are automated, off-site and restore-tested; check them before a destructive migration.
+
 ## Security
 
+- SQL injection: Eloquent and bindings only; never interpolate input into `*Raw` or `DB::raw`; allow-list sort columns and directions.
+- Command injection: `Process` with an argument array, never `exec` / `shell_exec` on a built string. No `eval` or `unserialize` on input, no `Blade::render` of user text.
+- Path traversal: generate file names; never build a path from user input.
+- Sensitive columns use the `encrypted` cast and `#[Hidden]` / `$hidden`.
+- LLM output is untrusted: escape it, authorize every tool as the acting user, require approval for irreversible ones.
+- Keep CSRF protection on session routes.
 - Escape output; `{!! !!}` only for trusted HTML. Bind every raw query.
 - Uploads: validate type and size, random name, private disk, download through an authorized controller.
 - Rate limit authentication, password reset, mail sending and paid calls.
@@ -52,6 +73,7 @@ If Laravel Boost is installed, use it for version-specific documentation and fol
 
 ## Testing and quality
 
+- Enforce layer rules with architecture tests (`arch()` with Pest) when the project can.
 - Feature tests by default (Pest or PHPUnit, whichever the project uses) with factories and states.
 - Protected endpoints: guest, another user or tenant, invalid input, valid case.
 - Multi-write operations: one test forcing a failure and asserting nothing changed.

@@ -6,5 +6,6 @@ Managed by cairn (`cairn update` rewrites it). `.cairn/PROJECT.md` wins when the
 - Traits where a second implementation or a test fake needs them.
 - Model states with enums and exhaustive `match`; newtypes for domain values.
 - `Result` and `?`; no `unwrap` / `expect` on recoverable errors in production code.
+- No injection: bound SQL parameters, `Command` with separate arguments, paths confined to a base directory.
 - Borrow before cloning; `unsafe` only with a documented safety argument.
 - Before done: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`.

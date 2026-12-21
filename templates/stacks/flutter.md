@@ -32,6 +32,13 @@ Based on the official Flutter architecture recommendations and Effective Dart.
 - Dispose controllers and subscriptions; check `context.mounted` after an `await`.
 - Measure in profile mode before optimizing.
 
+## Security
+
+- SQL injection: parameterized queries (`whereArgs`, drift), never interpolation.
+- Build URLs with `Uri`, never by concatenation; validate deep-link parameters.
+- WebViews: no untrusted HTML, restrict navigation and JavaScript channels.
+- HTTPS only; no token or personal data in logs or crash reports.
+
 ## Accessibility and safety
 
 - Tap targets of 48x48 at least, contrast 4.5:1, semantic labels on icon-only controls.

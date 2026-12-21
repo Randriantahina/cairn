@@ -19,6 +19,11 @@ Managed by cairn (`cairn update` rewrites it). `.cairn/PROJECT.md` wins when the
 - Pass only the needed fields to client components. Secrets stay server-side (`server-only`); only `NEXT_PUBLIC_` variables reach the browser.
 - Validate and authorize inside every server action and route handler.
 
+## Security
+
+- XSS injection: no `dangerouslySetInnerHTML` on untrusted content without a vetted sanitizer; reject `javascript:` URLs.
+- Never put secrets or authorization decisions in the client; the server re-checks everything.
+
 ## TypeScript, UX, accessibility
 
 - Strict types, discriminated unions, no `any`.

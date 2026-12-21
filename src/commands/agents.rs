@@ -10,7 +10,7 @@ use std::path::Path;
 
 use anyhow::{bail, Context, Result};
 
-use super::{template, Outcome, AGENTS_FILE, CLAUDE_FILE};
+use super::{packs, template, Outcome, AGENTS_FILE, CLAUDE_FILE};
 
 pub const START_MARKER: &str = "<!-- cairn:start -->";
 pub const END_MARKER: &str = "<!-- cairn:end -->";
@@ -23,6 +23,7 @@ pub fn sync_agents(root: &Path) -> Result<Outcome> {
     let path = root.join(AGENTS_FILE);
     let existing = read_optional(&path)?;
     let rules = String::from_utf8(template(AGENTS_FILE)?).context("AGENTS.md is not UTF-8")?;
+    let rules = with_guide_imports(root, rules);
     let rendered = render(existing.as_deref(), &rules)
         .with_context(|| format!("cannot update {}", path.display()))?;
 
@@ -33,6 +34,23 @@ pub fn sync_agents(root: &Path) -> Result<Outcome> {
     };
     fs::write(&path, rendered).with_context(|| format!("cannot write {}", path.display()))?;
     Ok(outcome)
+}
+
+/// Appends one `@` import per installed guide, so Claude Code loads them with `AGENTS.md`.
+fn with_guide_imports(root: &Path, mut rules: String) -> String {
+    let guides = packs::installed(root);
+    if guides.is_empty() {
+        return rules;
+    }
+    rules.push_str("\n---\n\n## 5. Stack Guides\n\n");
+    for stack in guides {
+        rules.push_str(&format!(
+            "@{}/{}.md\n",
+            packs::STACKS_DIR,
+            packs::name(stack)
+        ));
+    }
+    rules
 }
 
 /// Links `CLAUDE.md -> AGENTS.md`, or makes an existing `CLAUDE.md` import it.

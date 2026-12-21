@@ -145,6 +145,17 @@ mod tests {
     }
 
     #[test]
+    fn rules_guard_against_injections_and_weakened_tests() {
+        let core = String::from_utf8(template(AGENTS_FILE).unwrap()).unwrap();
+        assert!(core.contains("injection"));
+        assert!(core.contains("Never weaken"));
+        for name in ["laravel", "react", "vue", "flutter", "rust"] {
+            let guide = String::from_utf8(template(&format!("stacks/{name}.md")).unwrap()).unwrap();
+            assert!(guide.to_lowercase().contains("injection"), "{name}");
+        }
+    }
+
+    #[test]
     fn the_core_rules_name_no_framework_and_impose_no_layer() {
         let core = String::from_utf8(template(AGENTS_FILE).unwrap()).unwrap();
         for word in ["Laravel", "Flutter", "Repositories", "DTO", "Eloquent"] {

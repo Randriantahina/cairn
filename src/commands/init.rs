@@ -69,8 +69,6 @@ pub struct InitOptions {
 pub fn run(root: &Path, options: InitOptions) -> Result<()> {
     create_dirs(root)?;
 
-    report(agents::sync_agents(root)?, AGENTS_FILE);
-    report(agents::link_claude(root)?, CLAUDE_FILE);
     let mut detected = detect::stacks(root);
     if let Some(chosen) = &options.stacks {
         detected.stacks.clone_from(chosen);
@@ -85,12 +83,16 @@ pub fn run(root: &Path, options: InitOptions) -> Result<()> {
         MEMORY_FILE,
     );
 
+    // The guides first: AGENTS.md imports the ones that are installed.
+    packs::sync_stacks(root, &detected.stacks)?;
+    report(agents::sync_agents(root)?, AGENTS_FILE);
+    report(agents::link_claude(root)?, CLAUDE_FILE);
+
     for (name, data) in skills() {
         let relative = format!("{SKILLS_DIR}/{name}");
         report(write_managed(&root.join(&relative), &data)?, &relative);
     }
 
-    packs::sync_stacks(root, &detected.stacks)?;
     if let Err(err) = packs::sync_claude_skills(root) {
         warn(&format!("skipped the Claude Code skills: {err:#}"));
     }
@@ -341,6 +343,23 @@ mod tests {
         options.permissions = true;
         run(dir.path(), options).unwrap();
         assert!(read(&dir, hook::SETTINGS_FILE).contains("cargo test"));
+    }
+
+    #[test]
+    fn agents_md_imports_exactly_the_installed_guides() {
+        let dir = TempDir::new().unwrap();
+        for chosen in [vec![Stack::Vue], vec![Stack::Laravel]] {
+            let options = InitOptions {
+                stacks: Some(chosen),
+                ..InitOptions::default()
+            };
+            run(dir.path(), options).unwrap();
+        }
+        let agents = read(&dir, AGENTS_FILE);
+        assert!(agents
+            .lines()
+            .any(|line| line == "@.cairn/stacks/laravel.md"));
+        assert!(!agents.contains("@.cairn/stacks/vue.md"));
     }
 
     #[test]

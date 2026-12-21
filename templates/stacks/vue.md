@@ -17,6 +17,11 @@ Managed by cairn (`cairn update` rewrites it). `.cairn/PROJECT.md` wins when the
 - One owner per state. Keep server data out of global stores unless the project decided otherwise.
 - With Inertia: data comes from props, forms use `useForm`, server validation is authoritative.
 
+## Security
+
+- XSS injection: no `v-html` on untrusted content without a vetted sanitizer; reject `javascript:` URLs; never compile a template from user input.
+- Never put secrets or authorization decisions in the client; the server re-checks everything.
+
 ## UX, testing and quality
 
 - Handle loading, empty, error and double submit; never `v-html` with untrusted content.

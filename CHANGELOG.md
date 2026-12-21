@@ -7,6 +7,8 @@ While the version is `0.x`, cairn is in beta: templates and flags may change bet
 
 ### Added
 - Stack guides in `.cairn/stacks/` for Laravel, Flutter, React, Vue, Tailwind, shadcn/ui and Rust, chosen in a tick list at `cairn init` (detected ones preselected) or with `--stack`.
+- `AGENTS.md` imports the installed guides so Claude Code always loads them.
+- Injection, logging, testing, performance and production rules.
 - Optional test and lint permissions for Claude Code (`--permissions`, default no).
 - Architectures `mvc`, `layered` and `clean`; `cairn init` reads the architecture from the code or asks.
 - cairn skills are exposed to Claude Code in `.claude/skills/cairn-*/`.

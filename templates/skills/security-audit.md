@@ -28,6 +28,10 @@ Trigger: code touching authentication, authorization, user input, file uploads, 
 | Path traversal | User data in file paths | Canonicalize and confine to a base directory; generated file names |
 | Mass assignment | Whole request bodies passed to models | Explicit allowed fields (`$fillable`, DTOs, FormRequest `validated()`) |
 | SSRF | User-supplied URLs fetched by the server | Allowlist hosts; block private IP ranges |
+| Code / template injection | `eval`, dynamic templates, unsafe deserialization of input | Remove; parse data-only formats with a schema |
+| Header / log injection | Input with line breaks in headers, mails or logs | Reject control characters; structured logging |
+| Open redirect | Redirect target taken from the request | Relative paths or an allowlist |
+| Prompt injection | Untrusted text reaching an LLM that has tools or secrets | Least-privilege tools, authorization per call, human approval for irreversible actions |
 
 Validate every input at the boundary (FormRequest, DTO, schema validator): type, length, format, range. Reject by default.
 
