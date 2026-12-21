@@ -3,7 +3,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versions follow SemVer.
 While the version is `0.x`, cairn is in beta: templates and flags may change between minor versions.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-21
 
 ### Added
 - Stack guides in `.cairn/stacks/` for Laravel, Flutter, React, Vue, Tailwind, shadcn/ui and Rust, chosen in a tick list at `cairn init` (detected ones preselected) or with `--stack`.
