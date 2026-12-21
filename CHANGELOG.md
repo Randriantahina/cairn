@@ -3,6 +3,17 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versions follow SemVer.
 While the version is `0.x`, cairn is in beta: templates and flags may change between minor versions.
 
+## [Unreleased]
+
+### Added
+- Stack guides in `.cairn/stacks/` for Laravel, Flutter, React, Vue, Tailwind, shadcn/ui and Rust, chosen in a tick list at `cairn init` (detected ones preselected) or with `--stack`.
+- Optional test and lint permissions for Claude Code (`--permissions`, default no).
+- Architectures `mvc`, `layered` and `clean`; `cairn init` reads the architecture from the code or asks.
+- cairn skills are exposed to Claude Code in `.claude/skills/cairn-*/`.
+
+### Changed
+- The core rules no longer impose Services / Repositories / DTOs nor name any framework. Run `cairn update`, and set the architecture in `.cairn/PROJECT.md` if your project relies on those layers.
+
 ## [0.1.5] - 2026-12-20
 
 ### Added

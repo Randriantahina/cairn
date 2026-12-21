@@ -7,6 +7,9 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use clap::ValueEnum;
 
+use super::detect::{self, Stack};
+use super::packs;
+use super::permissions;
 use super::{
     agents, hook, report, skills, template, warn, write_if_absent, write_managed, Outcome,
     AGENTS_FILE, CAIRN_DIR, CLAUDE_FILE, HISTORY_DIR, MEMORY_FILE, PROJECT_FILE, SKILLS_DIR,
@@ -27,6 +30,12 @@ pub enum Architecture {
     Hexagonal,
     /// Model-View-ViewModel.
     Mvvm,
+    /// The framework's own MVC conventions.
+    Mvc,
+    /// Controller, Service, Repository, Model.
+    Layered,
+    /// Feature-first Clean Architecture: data, domain, presentation.
+    Clean,
 }
 
 impl Architecture {
@@ -36,13 +45,20 @@ impl Architecture {
             Self::Ddd => "architectures/ddd.md",
             Self::Hexagonal => "architectures/hexagonal.md",
             Self::Mvvm => "architectures/mvvm.md",
+            Self::Mvc => "architectures/mvc.md",
+            Self::Layered => "architectures/layered.md",
+            Self::Clean => "architectures/clean.md",
         }
     }
 }
 
 /// Options for `cairn init`.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct InitOptions {
+    /// The chosen stacks; `None` keeps the installed ones and adds the detected ones.
+    pub stacks: Option<Vec<Stack>>,
+    /// Allow the stacks' test and lint commands in `.claude/settings.json`.
+    pub permissions: bool,
     pub arch: Architecture,
     pub private_history: bool,
     /// Skip the Claude Code `Stop` hook in `.claude/settings.json`.
@@ -55,11 +71,13 @@ pub fn run(root: &Path, options: InitOptions) -> Result<()> {
 
     report(agents::sync_agents(root)?, AGENTS_FILE);
     report(agents::link_claude(root)?, CLAUDE_FILE);
+    let mut detected = detect::stacks(root);
+    if let Some(chosen) = &options.stacks {
+        detected.stacks.clone_from(chosen);
+        packs::remove_unchosen(root, chosen)?;
+    }
     report(
-        write_if_absent(
-            &root.join(PROJECT_FILE),
-            &template(options.arch.template())?,
-        )?,
+        write_if_absent(&root.join(PROJECT_FILE), &project(options.arch, &detected)?)?,
         PROJECT_FILE,
     );
     report(
@@ -70,6 +88,20 @@ pub fn run(root: &Path, options: InitOptions) -> Result<()> {
     for (name, data) in skills() {
         let relative = format!("{SKILLS_DIR}/{name}");
         report(write_managed(&root.join(&relative), &data)?, &relative);
+    }
+
+    packs::sync_stacks(root, &detected.stacks)?;
+    if let Err(err) = packs::sync_claude_skills(root) {
+        warn(&format!("skipped the Claude Code skills: {err:#}"));
+    }
+
+    if options.permissions {
+        let mut stacks = packs::installed(root);
+        stacks.sort();
+        match permissions::install(root, &stacks) {
+            Ok(outcome) => report(outcome, hook::SETTINGS_FILE),
+            Err(err) => warn(&format!("skipped the permissions: {err:#}")),
+        }
     }
 
     if options.private_history {
@@ -84,6 +116,20 @@ pub fn run(root: &Path, options: InitOptions) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The first `PROJECT.md`: the architecture, then what was detected.
+fn project(arch: Architecture, detected: &detect::Detected) -> Result<Vec<u8>> {
+    let mut text = template(arch.template())?;
+    if !detected.stacks.is_empty() {
+        let stacks: Vec<String> = detected.stacks.iter().map(|&s| packs::name(s)).collect();
+        let mut section = format!("\n## Stack\n\n- Stacks: {}\n", stacks.join(", "));
+        if !detected.tools.is_empty() {
+            section.push_str(&format!("- Tools: {}\n", detected.tools.join(", ")));
+        }
+        text.extend_from_slice(section.as_bytes());
+    }
+    Ok(text)
 }
 
 fn create_dirs(root: &Path) -> Result<()> {
@@ -241,6 +287,63 @@ mod tests {
     }
 
     #[test]
+    fn installs_the_guides_of_the_chosen_stacks() {
+        let dir = TempDir::new().unwrap();
+        fs::write(dir.path().join("pubspec.yaml"), "name: app\n").unwrap();
+        let options = InitOptions {
+            stacks: Some(vec![Stack::Flutter, Stack::Rust]),
+            ..InitOptions::default()
+        };
+
+        run(dir.path(), options).unwrap();
+
+        assert!(dir.path().join(".cairn/stacks/flutter.md").is_file());
+        assert!(dir.path().join(".cairn/stacks/rust.md").is_file());
+        assert!(!dir.path().join(".cairn/stacks/laravel.md").exists());
+        assert!(read(&dir, PROJECT_FILE).contains("Stacks: flutter, rust"));
+        assert!(dir
+            .path()
+            .join(".claude/skills/cairn-commit/SKILL.md")
+            .is_file());
+    }
+
+    #[test]
+    fn detects_the_stacks_when_none_were_chosen() {
+        let dir = TempDir::new().unwrap();
+        fs::write(dir.path().join("pubspec.yaml"), "name: app\n").unwrap();
+        run(dir.path(), InitOptions::default()).unwrap();
+        assert!(dir.path().join(".cairn/stacks/flutter.md").is_file());
+    }
+
+    #[test]
+    fn a_new_choice_removes_the_unticked_guides() {
+        let dir = TempDir::new().unwrap();
+        for chosen in [Stack::Vue, Stack::React] {
+            let options = InitOptions {
+                stacks: Some(vec![chosen]),
+                ..InitOptions::default()
+            };
+            run(dir.path(), options).unwrap();
+        }
+        assert!(dir.path().join(".cairn/stacks/react.md").is_file());
+        assert!(!dir.path().join(".cairn/stacks/vue.md").exists());
+    }
+
+    #[test]
+    fn adds_permissions_only_when_asked() {
+        let dir = TempDir::new().unwrap();
+        let mut options = InitOptions {
+            stacks: Some(vec![Stack::Rust]),
+            ..InitOptions::default()
+        };
+        run(dir.path(), options.clone()).unwrap();
+        assert!(!read(&dir, hook::SETTINGS_FILE).contains("cargo test"));
+        options.permissions = true;
+        run(dir.path(), options).unwrap();
+        assert!(read(&dir, hook::SETTINGS_FILE).contains("cargo test"));
+    }
+
+    #[test]
     fn writes_memory_template() {
         let dir = init(InitOptions::default());
         assert!(read(&dir, MEMORY_FILE).contains("Active Memory"));
@@ -360,7 +463,7 @@ mod tests {
             ..InitOptions::default()
         };
 
-        run(dir.path(), options).unwrap();
+        run(dir.path(), options.clone()).unwrap();
         run(dir.path(), options).unwrap();
 
         assert_eq!(read(&dir, GITIGNORE_FILE), "target\n.cairn/history/\n");

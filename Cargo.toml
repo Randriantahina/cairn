@@ -11,6 +11,7 @@ readme = "README.md"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 colored = "2"
+dialoguer = { version = "0.12.1", default-features = false }
 rust-embed = "8"
 serde_json = { version = "1", features = ["preserve_order"] }
 

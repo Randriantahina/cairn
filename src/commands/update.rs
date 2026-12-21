@@ -8,7 +8,8 @@ use std::path::Path;
 
 use anyhow::{bail, Context, Result};
 
-use super::{agents, report, skills, write_managed, AGENTS_FILE, CAIRN_DIR, SKILLS_DIR};
+use super::{agents, packs, report, skills, warn, write_managed};
+use super::{AGENTS_FILE, CAIRN_DIR, SKILLS_DIR};
 
 /// Updates the managed files of the repository rooted at `root`.
 pub fn run(root: &Path) -> Result<()> {
@@ -24,6 +25,15 @@ pub fn run(root: &Path) -> Result<()> {
     for (name, data) in skills() {
         let relative = format!("{SKILLS_DIR}/{name}");
         report(write_managed(&root.join(&relative), &data)?, &relative);
+    }
+
+    // Only the chosen guides are refreshed: adding one is the user's decision.
+    packs::sync_stacks(root, &[])?;
+    if packs::installed(root).is_empty() {
+        warn("no stack guide yet: run `cairn init` to choose your stacks");
+    }
+    if let Err(err) = packs::sync_claude_skills(root) {
+        warn(&format!("skipped the Claude Code skills: {err:#}"));
     }
     Ok(())
 }
@@ -100,6 +110,14 @@ mod tests {
 
         assert!(read(&dir, &commit).contains("Conventional Commits"));
         assert!(dir.path().join(&grill).is_file());
+    }
+
+    #[test]
+    fn never_adds_a_stack_the_user_did_not_choose() {
+        let dir = initialized();
+        fs::write(dir.path().join("pubspec.yaml"), "name: app\n").unwrap();
+        run(dir.path()).unwrap();
+        assert!(!dir.path().join(".cairn/stacks/flutter.md").exists());
     }
 
     #[test]

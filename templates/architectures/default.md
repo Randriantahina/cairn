@@ -12,7 +12,7 @@ Mode: auto-detect
    `pom.xml`, `build.gradle`, `pubspec.yaml`, `*.csproj`, `mix.exs`.
 2. Map the existing directory tree. Look for an established pattern:
    - MVC (`app/Models`, `app/Http/Controllers`, `resources/views` on Laravel; `models/`, `views/`, `controllers/` elsewhere).
-   - Framework modules (NestJS `*.module.ts`, Angular feature modules, Django apps).
+   - Framework modules (e.g. Django apps) and feature folders.
    - Idiomatic layout (Rust `src/` modules and `lib.rs`/`main.rs`, Go `cmd/` + `internal/` + `pkg/`).
    - Layered or DDD (`Domain/`, `Application/`, `Infrastructure/`).
 3. Read 2 or 3 representative files to confirm naming, error handling and test conventions.
@@ -20,7 +20,7 @@ Mode: auto-detect
 ## Decision Rules
 
 - **Clear existing pattern**: follow it strictly. Place new code where similar code already lives. Do not introduce a second architecture.
-- **Empty repository, or ambiguous / mixed / unknown structure**: STOP. Write no code. Ask the user to choose: MVC, DDD, Hexagonal, MVVM, Clean, or framework default. Record the answer here.
+- **Empty repository, or ambiguous / mixed / unknown structure**: STOP. Write no code. Ask the user to choose: framework MVC, layered, Clean, MVVM, DDD or Hexagonal. Record the answer here.
 
 ## Detected Architecture
 

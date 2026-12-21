@@ -223,6 +223,32 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
 
 /// Adds the cairn `Stop` hook to `.claude/settings.json`, keeping everything else.
 pub fn install(root: &Path) -> Result<Outcome> {
+    edit_settings(root, |settings, path| {
+        if settings.to_string().contains(HOOK_SIGNATURE) {
+            return Ok(false);
+        }
+        let Some(object) = settings.as_object_mut() else {
+            bail!("{} must contain a JSON object", path.display());
+        };
+        let hooks = object.entry("hooks").or_insert_with(|| json!({}));
+        let Some(hooks) = hooks.as_object_mut() else {
+            bail!("`hooks` in {} must be an object", path.display());
+        };
+        let stop = hooks.entry("Stop").or_insert_with(|| json!([]));
+        let Some(stop) = stop.as_array_mut() else {
+            bail!("`hooks.Stop` in {} must be an array", path.display());
+        };
+        stop.push(json!({ "hooks": [{ "type": "command", "command": HOOK_COMMAND }] }));
+
+        Ok(true)
+    })
+}
+
+/// Applies `edit` to `.claude/settings.json`, and writes it only when `edit` changed it.
+pub fn edit_settings(
+    root: &Path,
+    edit: impl FnOnce(&mut Value, &Path) -> Result<bool>,
+) -> Result<Outcome> {
     let path = root.join(SETTINGS_FILE);
     let existing = match fs::read_to_string(&path) {
         Ok(text) => Some(text),
@@ -239,22 +265,9 @@ pub fn install(root: &Path) -> Result<Outcome> {
             )
         })?,
     };
-    if settings.to_string().contains(HOOK_SIGNATURE) {
+    if !edit(&mut settings, &path)? {
         return Ok(Outcome::Unchanged);
     }
-
-    let Some(object) = settings.as_object_mut() else {
-        bail!("{} must contain a JSON object", path.display());
-    };
-    let hooks = object.entry("hooks").or_insert_with(|| json!({}));
-    let Some(hooks) = hooks.as_object_mut() else {
-        bail!("`hooks` in {} must be an object", path.display());
-    };
-    let stop = hooks.entry("Stop").or_insert_with(|| json!([]));
-    let Some(stop) = stop.as_array_mut() else {
-        bail!("`hooks.Stop` in {} must be an array", path.display());
-    };
-    stop.push(json!({ "hooks": [{ "type": "command", "command": HOOK_COMMAND }] }));
 
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
