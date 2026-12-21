@@ -1,8 +1,12 @@
 //! CLI commands and the embedded template store they share.
 
 pub mod agents;
+pub mod ask;
+pub mod detect;
 pub mod hook;
 pub mod init;
+pub mod packs;
+pub mod permissions;
 pub mod update;
 
 use std::fs;
@@ -34,6 +38,7 @@ pub enum Outcome {
     Updated,
     Unchanged,
     Kept,
+    Removed,
 }
 
 impl Outcome {
@@ -43,6 +48,7 @@ impl Outcome {
             Self::Updated => "updated".yellow(),
             Self::Unchanged => "unchanged".dimmed(),
             Self::Kept => "kept".blue(),
+            Self::Removed => "removed".red(),
         }
     }
 }
